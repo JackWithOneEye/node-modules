@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import { moduleOptions } from '~/utils/module'
 
+defineProps<{ disabled?: boolean }>()
+
 const open = ref(false)
 const dropdownRef = ref<HTMLElement | null>(null)
 
@@ -32,6 +34,7 @@ onBeforeUnmount(() => window.removeEventListener('click', onClickOutside))
       variant="ghost"
       color="neutral"
       size="md"
+      :disabled="disabled"
       @click.stop="toggle"
     >
       <span class="hidden [@media(min-width:1200px)]:inline">Modules</span>

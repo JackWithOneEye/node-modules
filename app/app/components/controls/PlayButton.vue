@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+defineProps<{ disabled?: boolean }>()
+
 const audioCtxStore = useAudioContextStore()
 const suspended = computed(() => audioCtxStore.state === 'suspended' || audioCtxStore.state === 'closed')
 </script>
@@ -14,6 +16,7 @@ const suspended = computed(() => audioCtxStore.state === 'suspended' || audioCtx
     }"
     variant="outline"
     color="neutral"
+    :disabled="disabled"
     :title="suspended ? 'Resume audio' : 'Suspend audio'"
     @click="suspended ? audioCtxStore.resume() : audioCtxStore.suspend()"
   />

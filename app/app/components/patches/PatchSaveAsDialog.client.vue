@@ -58,8 +58,10 @@ watch(() => props.visible, (v) => {
             size="xs"
             @click="visible = false"
           />
+          <!-- the icon slot is where the loading spinner goes, so saving does not widen the button -->
           <UButton
             label="Save"
+            icon="ph:floppy-disk"
             size="xs"
             :disabled="!newName.trim()"
             :loading="store.saveState === 'saving'"

@@ -11,8 +11,13 @@ const visible = computed({
   set: v => emit('update:visible', v),
 })
 
+// first fetch with no list in the store yet: show placeholder rows, not "No saved patches yet"
+const loading = ref(false)
+
 async function open() {
+  loading.value = store.patches.length === 0
   await store.fetchPatchList()
+  loading.value = false
 }
 
 watch(() => props.visible, (v) => {
@@ -68,9 +73,32 @@ function confirmDelete(patch: { id: string, name: string }) {
     title="Open Patch"
   >
     <template #body>
-      <div class="max-h-[60vh] overflow-y-auto min-h-48">
+      <!-- fixed height: the dialog keeps its size while the list loads and whatever its length -->
+      <div class="h-[min(60vh,24rem)] overflow-y-auto">
+        <template v-if="loading">
+          <!-- same box as a patch row below -->
+          <div
+            v-for="i in 5"
+            :key="i"
+            class="flex items-center justify-between p-3"
+            :class="{ 'border-t border-neutral-600': i > 1 }"
+          >
+            <div class="flex flex-col gap-1">
+              <div class="h-6 flex items-center">
+                <USkeleton class="h-4 w-40" />
+              </div>
+              <div class="h-5 flex items-center">
+                <USkeleton class="h-3.5 w-36" />
+              </div>
+            </div>
+            <div class="flex items-center gap-1">
+              <USkeleton class="size-8" />
+              <USkeleton class="size-8" />
+            </div>
+          </div>
+        </template>
         <div
-          v-if="sortedPatches.length === 0"
+          v-else-if="sortedPatches.length === 0"
           class="p-4 text-center text-neutral-400"
         >
           No saved patches yet.

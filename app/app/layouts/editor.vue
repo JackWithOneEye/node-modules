@@ -92,6 +92,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
+const patchOpen = computed(() => !!store.currentPatchId)
 const canDelete = computed(() => !!store.currentPatchId && store.currentPatchId !== 'new')
 
 function confirmDeleteCurrentPatch() {
@@ -195,30 +196,31 @@ onBeforeUnmount(() => {
     <header class="h-12 z-10 bg-neutral-950 border-b-2 border-neutral-700 flex items-center px-3 gap-2 shrink-0">
       <!-- Left zone -->
       <div class="flex items-center gap-2 flex-1 min-w-0">
-        <!-- editing controls only make sense while a patch is open -->
-        <template v-if="store.currentPatchId">
-          <ModuleDropdown />
-          <UButton
-            icon="ph:plus"
-            variant="ghost"
-            color="neutral"
-            size="md"
-            @click="openQuickAdd()"
-          >
-            <span class="hidden [@media(min-width:1200px)]:inline">Add</span>
-          </UButton>
-          <div class="h-5 w-px bg-neutral-800" />
-        </template>
+        <!-- this layout only serves patch routes: the editing controls are always
+             laid out and disabled while no patch is open (loading, not found), so
+             the toolbar keeps its size when the patch arrives -->
+        <ModuleDropdown :disabled="!patchOpen" />
+        <UButton
+          icon="ph:plus"
+          variant="ghost"
+          color="neutral"
+          size="md"
+          :disabled="!patchOpen"
+          @click="openQuickAdd()"
+        >
+          <span class="hidden [@media(min-width:1200px)]:inline">Add</span>
+        </UButton>
+        <div class="h-5 w-px bg-neutral-800" />
         <UInput
-          v-if="store.currentPatchId"
           v-model="store.currentPatchName"
+          :disabled="!patchOpen"
           variant="none"
           :ui="{ base: 'w-36 lg:w-48 text-sm py-1 px-2 bg-neutral-900 border border-neutral-700 text-neutral-200 placeholder-neutral-500 h-8 rounded' }"
           @keydown.enter="($event.target as HTMLInputElement).blur()"
         />
         <span
           v-if="store.currentPatchId"
-          class="text-xs leading-none rounded-sm px-1.5 py-0.5"
+          class="text-xs leading-none rounded-sm px-1.5 py-0.5 whitespace-nowrap"
           :class="{
             'bg-neutral-800 text-neutral-500': store.saveState === 'saved' || store.saveState === 'saving',
             'bg-amber-900/40 text-amber-400': store.saveState === 'dirty',
@@ -229,21 +231,19 @@ onBeforeUnmount(() => {
 
       <!-- Right zone -->
       <div class="flex items-center gap-1">
-        <template v-if="store.currentPatchId">
-          <ToolbarButton
-            icon="ph:arrow-bend-up-left"
-            label="Undo"
-            :disabled="!canUndo"
-            @click="undo"
-          />
-          <ToolbarButton
-            icon="ph:arrow-bend-up-right"
-            label="Redo"
-            :disabled="!canRedo"
-            @click="redo"
-          />
-          <div class="h-5 w-px bg-neutral-800 mx-1" />
-        </template>
+        <ToolbarButton
+          icon="ph:arrow-bend-up-left"
+          label="Undo"
+          :disabled="!patchOpen || !canUndo"
+          @click="undo"
+        />
+        <ToolbarButton
+          icon="ph:arrow-bend-up-right"
+          label="Redo"
+          :disabled="!patchOpen || !canRedo"
+          @click="redo"
+        />
+        <div class="h-5 w-px bg-neutral-800 mx-1" />
 
         <!-- Desktop file buttons -->
         <div class="hidden md:flex items-center gap-1">
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
             @click="showOpenDialog = true"
           />
           <SaveDropdown
-            v-if="store.currentPatchId"
+            :disabled="!patchOpen"
             @save="saveData"
             @save-as="showSaveAsDialog = true"
           />
@@ -274,7 +274,7 @@ onBeforeUnmount(() => {
         <!-- Mobile file dropdown -->
         <FileDropdown
           class="md:hidden"
-          :has-patch="!!store.currentPatchId"
+          :has-patch="patchOpen"
           :can-delete="canDelete"
           @new-patch="newPatch"
           @open-patch="showOpenDialog = true"
@@ -286,10 +286,8 @@ onBeforeUnmount(() => {
           @delete-patch="confirmDeleteCurrentPatch"
         />
 
-        <template v-if="store.currentPatchId">
-          <div class="h-5 w-px bg-neutral-800 mx-1" />
-          <PlayButton />
-        </template>
+        <div class="h-5 w-px bg-neutral-800 mx-1" />
+        <PlayButton :disabled="!patchOpen" />
         <div class="h-5 w-px bg-neutral-800 mx-1" />
         <ThemeSwitcher />
         <UButton

@@ -8,13 +8,35 @@ const sortedPatches = computed(() => {
   return store.patches.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 })
 
+function requestLocale(): string | undefined {
+  // e.g. "de-DE,de;q=0.9,en;q=0.8" → "de-DE"
+  const tag = useRequestHeaders(['accept-language'])['accept-language']?.split(/[,;]/)[0]
+  try {
+    return tag ? Intl.DateTimeFormat.supportedLocalesOf(tag)[0] : undefined
+  }
+  catch {
+    return undefined
+  }
+}
+
+// The server renders these labels and the client hydrates them, so both must
+// format against the same clock and locale; otherwise a label crossing a minute
+// boundary or a different browser locale changes (and resizes) it on hydration.
+// Client-side navigations format afresh.
+const clock = useState('recent-patches-clock', () => ({
+  now: Date.now(),
+  locale: import.meta.server ? requestLocale() : navigator.language,
+}))
+if (import.meta.client && !useNuxtApp().isHydrating) {
+  clock.value = { now: Date.now(), locale: navigator.language }
+}
+
 function formatRelativeTime(iso: string): string {
   if (!iso) {
     return ''
   }
   const d = new Date(iso)
-  const now = new Date()
-  const diffMs = now.getTime() - d.getTime()
+  const diffMs = clock.value.now - d.getTime()
   const diffSec = Math.floor(diffMs / 1000)
   if (diffSec < 60) {
     return 'just now'
@@ -31,7 +53,7 @@ function formatRelativeTime(iso: string): string {
   if (diffDay < 7) {
     return `${diffDay}d ago`
   }
-  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  return d.toLocaleDateString(clock.value.locale, { month: 'short', day: 'numeric' })
 }
 </script>
 

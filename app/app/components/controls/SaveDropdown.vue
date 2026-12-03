@@ -1,6 +1,8 @@
 <script lang="ts" setup>
 import type { DropdownMenuItem } from '@nuxt/ui'
 
+defineProps<{ disabled?: boolean }>()
+
 const emit = defineEmits<{
   save: []
   saveAs: []
@@ -22,10 +24,12 @@ const items = ref<DropdownMenuItem[][]>([
       variant="ghost"
       size="md"
       class="rounded-r-none"
+      :disabled="disabled"
       @click="emit('save')"
     />
     <UDropdownMenu
       :items="items"
+      :disabled="disabled"
       :content="{ align: 'end', side: 'bottom' }"
       :ui="{ content: 'w-48' }"
     >
@@ -34,6 +38,7 @@ const items = ref<DropdownMenuItem[][]>([
         variant="ghost"
         size="md"
         class="rounded-l-none px-1.5 justify-center"
+        :disabled="disabled"
       >
         <UIcon
           name="ph:caret-down"
