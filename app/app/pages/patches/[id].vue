@@ -128,11 +128,26 @@ if (import.meta.client) {
         />
       </div>
     </div>
-    <ModularEditor
+    <!-- The editor's setup waits for the audio worklet script, and an async
+         component renders nothing until it resolves: keep the spinner up meanwhile.
+         timeout 0 shows it again when the key changes (e.g. New while editing). -->
+    <Suspense
       v-else-if="view.kind === 'editor'"
-      :key="view.key"
-      :initial-data="view.data"
-    />
+      :timeout="0"
+    >
+      <ModularEditor
+        :key="view.key"
+        :initial-data="view.data"
+      />
+      <template #fallback>
+        <div class="flex-1 flex items-center justify-center bg-black text-white">
+          <UIcon
+            name="ph:spinner"
+            class="animate-spin text-2xl"
+          />
+        </div>
+      </template>
+    </Suspense>
     <div
       v-else
       class="flex-1 flex items-center justify-center bg-black text-white"

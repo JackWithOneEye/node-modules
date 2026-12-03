@@ -45,6 +45,13 @@ export default defineNuxtConfig({
     '~/assets/css/tailwind.css',
   ],
   compatibilityDate: '2026-05-20',
+
+  nitro: {
+    // Serve gzip/brotli copies of the built JS and CSS (written at build time).
+    // Uncompressed, the render-blocking stylesheet alone is ~200 kB and nothing
+    // paints until it arrives.
+    compressPublicAssets: true,
+  },
   vite: {
     optimizeDeps: {
       include: [
