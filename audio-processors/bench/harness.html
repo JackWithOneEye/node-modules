@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Audio Processors Benchmark Harness</title>
+</head>
+<body>
+<script type="module">
+import { ALL_SCENARIOS, SAMPLE_RATE, renderOnce } from './scenarios.js';
+
+const byId = new Map(ALL_SCENARIOS.map((s) => [s.id, s]));
+
+async function withIframe(fn) {
+  // Throwaway iframe per scenario/round releases Chromium's per-document AudioWorklet WASM scopes
+  // (Chromium stops instantiating worklets after ~125 OfflineAudioContexts in one document).
+  const frame = document.createElement('iframe');
+  frame.hidden = true;
+  document.body.append(frame);
+  try {
+    return await fn(frame.contentWindow);
+  } finally {
+    frame.remove();
+    await new Promise((res) => setTimeout(res, 20));
+  }
+}
+
+window.__bench = {
+  sampleRate: SAMPLE_RATE,
+  listScenarios() {
+    return ALL_SCENARIOS.map((s) => ({
+      id: s.id,
+      processor: s.processor,
+      seconds: s.seconds,
+      instances: s.instances,
+      channels: s.channels,
+      deterministic: s.deterministic,
+      maxMessagesPerInstance: s.maxMessagesPerInstance ?? null,
+    }));
+  },
+
+  async runSingle(scenarioId, bundleUrl, warmup, runs) {
+    const spec = byId.get(scenarioId);
+    if (!spec) {
+      throw new Error(`Unknown scenario: ${scenarioId}`);
+    }
+    return withIframe(async (R) => {
+      const times = [];
+      let last = null;
+      for (let i = 0; i < warmup + runs; i++) {
+        const res = await renderOnce(spec, `${bundleUrl}?r=${i}`, R);
+        if (res.errors.length > 0) {
+          return { times, ...res };
+        }
+        if (i >= warmup) {
+          times.push(res.ms);
+          last = res;
+        }
+      }
+      return { times, ...last };
+    });
+  },
+
+  async runInterleavedRound(scenarioId, baseUrl, headUrl, roundIndex) {
+    const spec = byId.get(scenarioId);
+    if (!spec) {
+      throw new Error(`Unknown scenario: ${scenarioId}`);
+    }
+    // Flip order each round (AB, BA, AB, ...) to cancel warm-cache or thermal ordering bias.
+    const order = roundIndex % 2 === 0 ? ['base', 'head'] : ['head', 'base'];
+    const urls = { base: `${baseUrl}?r=${roundIndex}`, head: `${headUrl}?r=${roundIndex}` };
+    return withIframe(async (R) => {
+      const out = {};
+      for (const side of order) {
+        out[side] = await renderOnce(spec, urls[side], R);
+      }
+      return out;
+    });
+  },
+};
+</script>
+</body>
+</html>

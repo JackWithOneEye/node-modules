@@ -1,0 +1,127 @@
+name: Audio Processors Benchmark
+
+on:
+  pull_request:
+    paths:
+      - 'audio-processors/**'
+      - '.github/workflows/audio-processors-bench.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - 'audio-processors/**'
+  workflow_dispatch:
+    inputs:
+      base_ref:
+        description: 'Optional git ref to compare against (empty = single-bundle benchmark)'
+        default: ''
+        required: false
+      threshold:
+        description: 'Regression threshold (%) when base_ref is set'
+        default: '5'
+        required: false
+      only:
+        description: 'Comma-separated processor IDs (empty = all 19)'
+        default: ''
+        required: false
+
+concurrency:
+  group: audio-processors-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.4'
+
+      - name: Setup Rust (wasm32)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: audio-processors
+
+      - name: Install wasm-pack
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack
+
+      - name: Create .env for build
+        run: |
+          mkdir -p "$RUNNER_TEMP/audio-processors-out"
+          cat > .env <<EOF
+          DATA_STORE_DIRECTORY=$RUNNER_TEMP/node-modules-data
+          AUDIO_PROCESSORS_OUTPUT_FILE=$RUNNER_TEMP/audio-processors-out/audio-processors.js
+          EOF
+
+      - name: Install dependencies & build audio-processors
+        working-directory: audio-processors
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run build
+
+      - name: Ensure Chromium is available
+        working-directory: audio-processors
+        run: |
+          if ! command -v google-chrome >/dev/null && ! command -v chromium >/dev/null; then
+            bunx playwright-core install chromium --with-deps
+          fi
+
+      - name: Run interleaved A/B regression gate (PR)
+        if: github.event_name == 'pull_request'
+        working-directory: audio-processors
+        run: |
+          bun run bench -- \
+            --base-ref "${{ github.event.pull_request.base.sha }}" \
+            --threshold 5 \
+            --markdown bench-summary.md \
+            --out bench-results.json
+
+      - name: Run processor benchmark & sanity check (push / manual)
+        if: github.event_name != 'pull_request'
+        working-directory: audio-processors
+        run: |
+          args=(--markdown bench-summary.md --out bench-results.json)
+          if [ -n "${{ inputs.base_ref }}" ]; then
+            args+=(--base-ref "${{ inputs.base_ref }}" --threshold "${{ inputs.threshold || '5' }}")
+          fi
+          if [ -n "${{ inputs.only }}" ]; then
+            args+=(--only "${{ inputs.only }}")
+          fi
+          bun run bench -- "${args[@]}"
+
+      - name: Publish benchmark summary
+        if: always()
+        working-directory: audio-processors
+        run: |
+          if [ -f bench-summary.md ]; then
+            cat bench-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: audio-processors-bench-results
+          path: |
+            audio-processors/bench-results.json
+            audio-processors/bench-summary.md
+          if-no-files-found: ignore

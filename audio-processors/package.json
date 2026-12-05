@@ -5,13 +5,16 @@
   "scripts": {
     "build": "./builder --env=../.env --js=index.js --wasmDir=wasm",
     "build:watch": "bun run build -- --watch",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "bench": "bun run bench/run.mjs",
     "postinstall": "cd build && go build -o ../builder cmd/main.go"
   },
   "devDependencies": {
     "@types/audioworklet": "^0.0.77",
     "@types/bun": "latest",
     "esbuild": "^0.25.5",
-    "fastestsmallesttextencoderdecoder": "^1.0.22"
+    "fastestsmallesttextencoderdecoder": "^1.0.22",
+    "playwright-core": "^1.65.2"
   },
   "peerDependencies": {
     "typescript": "^5.8.3"
