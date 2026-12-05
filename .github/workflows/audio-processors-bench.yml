@@ -10,6 +10,7 @@ on:
       - main
     paths:
       - 'audio-processors/**'
+      - '.github/workflows/audio-processors-bench.yml'
   workflow_dispatch:
     inputs:
       base_ref:
