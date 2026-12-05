@@ -75,8 +75,8 @@ jobs:
         working-directory: audio-processors
         run: |
           bun install --frozen-lockfile
-          bun run typecheck
           bun run build
+          bun run typecheck
 
       - name: Ensure Chromium is available
         working-directory: audio-processors
