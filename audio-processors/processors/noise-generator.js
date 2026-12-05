@@ -123,8 +123,11 @@ class BrownianNoiseGenerator {
         for (let i = 1; i < RENDER_QUANTUM_FRAMES; i++) {
             const next = 0.95 * unnorm[i - 1] + uniformRandomValue();
             unnorm[i] = next;
-            if (next < min) min = next;
-            else if (next > max) max = next;
+            if (next < min) {
+                min = next;
+            } else if (next > max) {
+                max = next;
+            }
         }
 
         const rangeInv = 1 / (max - min);

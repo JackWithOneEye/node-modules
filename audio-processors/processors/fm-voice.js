@@ -1,449 +1,120 @@
 import { FMSynthesizer } from '../pkg/audio_processors';
-import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
-import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
 import { cachedF32Memory } from './memory';
+import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
+import { WasmProcessorBase } from './helpers/wasm-processor';
 
-const OP_LEVEL_KEYS = /** @type {const} */ (['op1Level', 'op2Level', 'op3Level', 'op4Level', 'op5Level', 'op6Level']);
-const OP_ATTACK_KEYS = /** @type {const} */ (['op1Attack', 'op2Attack', 'op3Attack', 'op4Attack', 'op5Attack', 'op6Attack']);
-const OP_DECAY_KEYS = /** @type {const} */ (['op1Decay', 'op2Decay', 'op3Decay', 'op4Decay', 'op5Decay', 'op6Decay']);
-const OP_SUSTAIN_KEYS = /** @type {const} */ (['op1Sustain', 'op2Sustain', 'op3Sustain', 'op4Sustain', 'op5Sustain', 'op6Sustain']);
-const OP_RELEASE_KEYS = /** @type {const} */ (['op1Release', 'op2Release', 'op3Release', 'op4Release', 'op5Release', 'op6Release']);
+const NUM_OPERATORS = 6;
+const NUM_VOICES = 8;
 
-class FMVoiceProcessor extends AudioWorkletProcessor {
-  #fmSynth = new FMSynthesizer(RENDER_QUANTUM_FRAMES, sampleRate, 2);
+/**
+ * @typedef {'algorithm' | `op${1 | 2 | 3 | 4 | 5 | 6}${'Level' | 'PitchShift' | 'FineTune' | 'Attack' | 'Decay' | 'Sustain' | 'Release'}`} FMVoiceParamName
+ */
 
-  // Single frequency input buffer for all 8 voices (8 interleaved channels)
-  #frequencyInputBuffer = new HeapAudioBuffer(this.#fmSynth.frequency_input_buffer_ptr(), 8);
-  #operatorLevelBuffers = [
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(0)),
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(1)),
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(2)),
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(3)),
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(4)),
-    new HeapParameterBuffer(this.#fmSynth.operator_level_ptr(5)),
-  ];
-  #operatorAttackBuffers = [
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(0)),
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(1)),
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(2)),
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(3)),
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(4)),
-    new HeapParameterBuffer(this.#fmSynth.operator_attack_ptr(5)),
-  ];
-  #operatorDecayBuffers = [
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(0)),
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(1)),
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(2)),
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(3)),
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(4)),
-    new HeapParameterBuffer(this.#fmSynth.operator_decay_ptr(5)),
-  ];
-  #operatorSustainBuffers = [
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(0)),
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(1)),
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(2)),
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(3)),
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(4)),
-    new HeapParameterBuffer(this.#fmSynth.operator_sustain_ptr(5)),
-  ];
-  #operatorReleaseBuffers = [
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(0)),
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(1)),
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(2)),
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(3)),
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(4)),
-    new HeapParameterBuffer(this.#fmSynth.operator_release_ptr(5)),
-  ];
-  // Single trigger and retrigger input buffers for all 8 voices (8 interleaved channels each)
-  #triggerInputBuffer = new HeapAudioBuffer(this.#fmSynth.trigger_input_buffer_ptr(), 8);
-  #retriggerInputBuffer = new HeapAudioBuffer(this.#fmSynth.retrigger_input_buffer_ptr(), 8);
-  #outputBuffer = new HeapAudioBuffer(this.#fmSynth.output_buffer_ptr(), 2);
+/** @type {readonly import('./types').ParamDescriptor<FMVoiceParamName>[]} */
+const PARAMETERS = [
+  { name: 'algorithm', defaultValue: 1, minValue: 1, maxValue: 32, automationRate: 'k-rate' },
+  ...Array.from({ length: NUM_OPERATORS }, (_, i) => {
+    const op = /** @type {1 | 2 | 3 | 4 | 5 | 6} */ (i + 1);
+    return /** @type {const} */ ([
+      { name: /** @type {const} */ (`op${op}Level`), defaultValue: 1.0, minValue: 0.0, maxValue: 1.0 },
+      { name: /** @type {const} */ (`op${op}PitchShift`), defaultValue: 0, minValue: -24, maxValue: 24, automationRate: 'k-rate' },
+      { name: /** @type {const} */ (`op${op}FineTune`), defaultValue: 0, minValue: -100, maxValue: 100, automationRate: 'k-rate' },
+      { name: /** @type {const} */ (`op${op}Attack`), defaultValue: 0.01, minValue: 0.0, maxValue: 2.0 },
+      { name: /** @type {const} */ (`op${op}Decay`), defaultValue: 0.0, minValue: 0.0, maxValue: 2.0 },
+      { name: /** @type {const} */ (`op${op}Sustain`), defaultValue: 1.0, minValue: 0.0, maxValue: 1.0 },
+      { name: /** @type {const} */ (`op${op}Release`), defaultValue: 0.1, minValue: 0.001, maxValue: 2.0 },
+    ]);
+  }).flat(),
+];
 
-  #destroyed = false;
+/** @extends {WasmProcessorBase<FMSynthesizer>} */
+class FMVoiceProcessor extends WasmProcessorBase {
+  static get parameterDescriptors() { return PARAMETERS; }
+
+  #frequency = this.audioBuffer((w) => w.frequency_input_buffer_ptr(), NUM_VOICES);
+  #trigger = this.audioBuffer((w) => w.trigger_input_buffer_ptr(), NUM_VOICES);
+  #retrigger = this.audioBuffer((w) => w.retrigger_input_buffer_ptr(), NUM_VOICES);
+  #output = this.audioBuffer((w) => w.output_buffer_ptr(), 2);
+  #op1 = this.#createOp(0);
+  #op2 = this.#createOp(1);
+  #op3 = this.#createOp(2);
+  #op4 = this.#createOp(3);
+  #op5 = this.#createOp(4);
+  #op6 = this.#createOp(5);
 
   constructor() {
-    super();
-
-    this.port.onmessage = ((e) => {
-      if (this.#destroyed) {
-        return;
-      }
-      if (e.data === 'destroy') {
-        this.#destroy();
-      } else if (e.data === 'reset') {
-        this.#fmSynth.reset();
-      }
-    });
-
-    cachedF32Memory.registerListener(this);
+    super(new FMSynthesizer(RENDER_QUANTUM_FRAMES, sampleRate, 2));
   }
 
-  static get parameterDescriptors() {
-    return /** @type {const} */ ([
-      {
-        name: 'algorithm',
-        defaultValue: 1,
-        minValue: 1,
-        maxValue: 32,
-        automationRate: 'k-rate',
-      },
-      // Operator 1
-      {
-        name: 'op1Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op1PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op1FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op1Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op1Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op1Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op1Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-      // Operator 2
-      {
-        name: 'op2Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op2PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op2FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op2Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op2Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op2Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op2Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-      // Operator 3
-      {
-        name: 'op3Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op3PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op3FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op3Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op3Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op3Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op3Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-      // Operator 4
-      {
-        name: 'op4Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op4PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op4FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op4Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op4Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op4Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op4Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-      // Operator 5
-      {
-        name: 'op5Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op5PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op5FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op5Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op5Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op5Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op5Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-      // Operator 6
-      {
-        name: 'op6Level',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op6PitchShift',
-        defaultValue: 0,
-        minValue: -24,
-        maxValue: 24,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op6FineTune',
-        defaultValue: 0,
-        minValue: -100,
-        maxValue: 100,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'op6Attack',
-        defaultValue: 0.01,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op6Decay',
-        defaultValue: 0.0,
-        minValue: 0.0,
-        maxValue: 2.0,
-      },
-      {
-        name: 'op6Sustain',
-        defaultValue: 1.0,
-        minValue: 0.0,
-        maxValue: 1.0,
-      },
-      {
-        name: 'op6Release',
-        defaultValue: 0.1,
-        minValue: 0.001,
-        maxValue: 2.0,
-      },
-    ]);
-  }
-
-  recoverMemory() {
-    this.#outputBuffer.recoverMemory(this.#fmSynth.output_buffer_ptr());
-    this.#frequencyInputBuffer.recoverMemory(this.#fmSynth.frequency_input_buffer_ptr());
-    this.#triggerInputBuffer.recoverMemory(this.#fmSynth.trigger_input_buffer_ptr());
-    this.#retriggerInputBuffer.recoverMemory(this.#fmSynth.retrigger_input_buffer_ptr());
-    for (let i = 0; i < 6; i++) {
-      this.#operatorLevelBuffers[i].recoverMemory(this.#fmSynth.operator_level_ptr(i));
-      this.#operatorAttackBuffers[i].recoverMemory(this.#fmSynth.operator_attack_ptr(i));
-      this.#operatorDecayBuffers[i].recoverMemory(this.#fmSynth.operator_decay_ptr(i));
-      this.#operatorSustainBuffers[i].recoverMemory(this.#fmSynth.operator_sustain_ptr(i));
-      this.#operatorReleaseBuffers[i].recoverMemory(this.#fmSynth.operator_release_ptr(i));
-    }
+  /** @param {number} i */
+  #createOp(i) {
+    return {
+      level: this.paramBuffer((w) => w.operator_level_ptr(i)),
+      attack: this.paramBuffer((w) => w.operator_attack_ptr(i)),
+      decay: this.paramBuffer((w) => w.operator_decay_ptr(i)),
+      sustain: this.paramBuffer((w) => w.operator_sustain_ptr(i)),
+      release: this.paramBuffer((w) => w.operator_release_ptr(i)),
+    };
   }
 
   /**
-   * @param {Float32Array[][]} inputList 
-   * @param {Float32Array[][]} outputList 
-   * @param {Record<import('./types').ParameterName<typeof FMVoiceProcessor>, Float32Array>} parameters 
+   * @param {{ level: import('./helpers/heap-buffers').HeapParameterBuffer, attack: import('./helpers/heap-buffers').HeapParameterBuffer, decay: import('./helpers/heap-buffers').HeapParameterBuffer, sustain: import('./helpers/heap-buffers').HeapParameterBuffer, release: import('./helpers/heap-buffers').HeapParameterBuffer }} op
+   * @param {Float32Array} level
+   * @param {Float32Array} attack
+   * @param {Float32Array} decay
+   * @param {Float32Array} sustain
+   * @param {Float32Array} release
    */
-  process(inputList, outputList, parameters) {
-    if (this.#destroyed) {
+  #copyOp(op, level, attack, decay, sustain, release) {
+    op.level.setData(level);
+    op.attack.setData(attack);
+    op.decay.setData(decay);
+    op.sustain.setData(sustain);
+    op.release.setData(release);
+  }
+
+  /** @param {Float32Array[][]} inputList @param {Float32Array[][]} outputList @param {Record<FMVoiceParamName, Float32Array>} p */
+  process(inputList, outputList, p) {
+    if (this.destroyed) {
       return false;
     }
-
     cachedF32Memory.ensureValid();
 
-    // Set operator parameter buffers (shared across all voices)
-    for (let i = 0; i < 6; i++) {
-      this.#operatorLevelBuffers[i].setData(parameters[OP_LEVEL_KEYS[i]]);
-      this.#operatorAttackBuffers[i].setData(parameters[OP_ATTACK_KEYS[i]]);
-      this.#operatorDecayBuffers[i].setData(parameters[OP_DECAY_KEYS[i]]);
-      this.#operatorSustainBuffers[i].setData(parameters[OP_SUSTAIN_KEYS[i]]);
-      this.#operatorReleaseBuffers[i].setData(parameters[OP_RELEASE_KEYS[i]]);
+    const freqIn = inputList[0];
+    const trigIn = inputList[1];
+    const retrigIn = inputList[2];
+    for (let ch = 0; ch < NUM_VOICES; ch++) {
+      this.#frequency.setChannelData(freqIn[ch], ch);
+      this.#trigger.setChannelData(trigIn[ch], ch);
+      this.#retrigger.setChannelData(retrigIn[ch], ch);
     }
 
-    const freqInput = inputList[0];
-    const triggerInput = inputList[1];
-    const retriggerInput = inputList[2];
-    for (let voice = 0; voice < 8; voice++) {
-      this.#frequencyInputBuffer.setChannelData(freqInput[voice], voice);
-      this.#triggerInputBuffer.setChannelData(triggerInput[voice], voice);
-      this.#retriggerInputBuffer.setChannelData(retriggerInput[voice], voice);
-    }
+    this.#copyOp(this.#op1, p.op1Level, p.op1Attack, p.op1Decay, p.op1Sustain, p.op1Release);
+    this.#copyOp(this.#op2, p.op2Level, p.op2Attack, p.op2Decay, p.op2Sustain, p.op2Release);
+    this.#copyOp(this.#op3, p.op3Level, p.op3Attack, p.op3Decay, p.op3Sustain, p.op3Release);
+    this.#copyOp(this.#op4, p.op4Level, p.op4Attack, p.op4Decay, p.op4Sustain, p.op4Release);
+    this.#copyOp(this.#op5, p.op5Level, p.op5Attack, p.op5Decay, p.op5Sustain, p.op5Release);
+    this.#copyOp(this.#op6, p.op6Level, p.op6Attack, p.op6Decay, p.op6Sustain, p.op6Release);
 
-    this.#fmSynth.process(
-      parameters.algorithm[0],
-      parameters.op1PitchShift[0],
-      parameters.op2PitchShift[0],
-      parameters.op3PitchShift[0],
-      parameters.op4PitchShift[0],
-      parameters.op5PitchShift[0],
-      parameters.op6PitchShift[0],
-      parameters.op1FineTune[0],
-      parameters.op2FineTune[0],
-      parameters.op3FineTune[0],
-      parameters.op4FineTune[0],
-      parameters.op5FineTune[0],
-      parameters.op6FineTune[0],
+    this.wasm.process(
+      p.algorithm[0],
+      p.op1PitchShift[0],
+      p.op2PitchShift[0],
+      p.op3PitchShift[0],
+      p.op4PitchShift[0],
+      p.op5PitchShift[0],
+      p.op6PitchShift[0],
+      p.op1FineTune[0],
+      p.op2FineTune[0],
+      p.op3FineTune[0],
+      p.op4FineTune[0],
+      p.op5FineTune[0],
+      p.op6FineTune[0],
     );
 
-    outputList[0][0].set(this.#outputBuffer.getChannelData(0));
-    outputList[0][1].set(this.#outputBuffer.getChannelData(1));
-    // console.log([...outputList[0][0]], [...outputList[0][1]])
-
+    this.#output.copyStereoTo(outputList[0]);
     return true;
   }
-
-  #destroy() {
-    this.#destroyed = true;
-    this.port.onmessage = null;
-    this.#fmSynth.free();
-    this.#outputBuffer.free();
-    this.#frequencyInputBuffer.free();
-    this.#triggerInputBuffer.free();
-    this.#retriggerInputBuffer.free();
-    for (let i = 0; i < 6; i++) {
-      this.#operatorLevelBuffers[i].free();
-      this.#operatorAttackBuffers[i].free();
-      this.#operatorDecayBuffers[i].free();
-      this.#operatorSustainBuffers[i].free();
-      this.#operatorReleaseBuffers[i].free();
-    }
-    cachedF32Memory.unregisterListener(this);
-  }
 }
+
 registerProcessor('fm-voice', FMVoiceProcessor);

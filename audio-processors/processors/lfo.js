@@ -1,103 +1,37 @@
 import { LFO, LFOPolarity, LFOWaveform } from '../pkg/audio_processors';
-import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
-import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
 import { cachedF32Memory } from './memory';
+import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
+import { WasmProcessorBase } from './helpers/wasm-processor';
 
-class LFOProcessor extends AudioWorkletProcessor {
-  #lfo = new LFO(RENDER_QUANTUM_FRAMES, sampleRate);
+const PARAMETERS = /** @type {const} */ ([
+  { name: 'frequency', defaultValue: 0.1, minValue: 0.1, maxValue: 20, automationRate: 'k-rate' },
+  { name: 'phase', defaultValue: 0, minValue: 0, maxValue: 1 },
+  { name: 'polarity', defaultValue: LFOPolarity.Bipolar, minValue: LFOPolarity.Bipolar, maxValue: LFOPolarity.Unipolar, automationRate: 'k-rate' },
+  { name: 'waveform', defaultValue: LFOWaveform.Sine, minValue: LFOWaveform.Sine, maxValue: LFOWaveform.RSH, automationRate: 'k-rate' },
+]);
 
-  #phaseShiftBuffer = new HeapParameterBuffer(this.#lfo.phase_shift_buffer_ptr());
-  #outputBuffer = new HeapAudioBuffer(this.#lfo.output_buffer_ptr(), 1);
+/** @extends {WasmProcessorBase<LFO>} */
+class LFOProcessor extends WasmProcessorBase {
+  static get parameterDescriptors() { return PARAMETERS; }
 
-  #destroyed = false;
+  #phase = this.paramBuffer((w) => w.phase_shift_buffer_ptr());
+  #output = this.audioBuffer((w) => w.output_buffer_ptr());
 
   constructor() {
-    super();
-
-    this.port.onmessage = ((e) => {
-      if (this.#destroyed) {
-        return;
-      }
-      if (e.data === 'destroy') {
-        this.#destroy();
-      } else if (e.data === 'reset') {
-        this.#lfo.reset();
-      }
-    });
-
-    cachedF32Memory.registerListener(this);
+    super(new LFO(RENDER_QUANTUM_FRAMES, sampleRate));
   }
 
-  static get parameterDescriptors() {
-    return /** @type {const} */ ([
-      {
-        name: 'frequency',
-        defaultValue: 0.1,
-        minValue: 0.1,
-        maxValue: 20,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'phase',
-        defaultValue: 0,
-        minValue: 0,
-        maxValue: 1,
-      },
-      {
-        name: 'polarity',
-        defaultValue: LFOPolarity.Bipolar,
-        minValue: LFOPolarity.Bipolar,
-        maxValue: LFOPolarity.Unipolar,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'waveform',
-        defaultValue: LFOWaveform.Sine,
-        minValue: LFOWaveform.Sine,
-        maxValue: LFOWaveform.RSH,
-        automationRate: 'k-rate',
-      },
-    ]);
-  }
-
-  recoverMemory() {
-    this.#outputBuffer.recoverMemory(this.#lfo.output_buffer_ptr());
-    this.#phaseShiftBuffer.recoverMemory(this.#lfo.phase_shift_buffer_ptr());
-  }
-
-  /**
-   * @param {Float32Array[][]} inputList 
-   * @param {Float32Array[][]} outputList 
-   * @param {Record<import('./types').ParameterName<typeof LFOProcessor>, Float32Array>} parameters 
-   */
-  process(inputList, outputList, parameters) {
-    if (this.#destroyed) {
+  /** @param {Float32Array[][]} _inputList @param {Float32Array[][]} outputList @param {import('./types').ParamValues<typeof PARAMETERS>} p */
+  process(_inputList, outputList, p) {
+    if (this.destroyed) {
       return false;
     }
-
     cachedF32Memory.ensureValid();
-
-    this.#phaseShiftBuffer.setData(parameters.phase);
-
-    this.#lfo.process(
-      parameters.frequency[0],
-      parameters.polarity[0],
-      parameters.waveform[0]
-    );
-
-    outputList[0][0].set(this.#outputBuffer.getChannelData(0));
-
+    this.#phase.setData(p.phase);
+    this.wasm.process(p.frequency[0], p.polarity[0], p.waveform[0]);
+    outputList[0][0].set(this.#output.getChannelData(0));
     return true;
   }
-
-  #destroy() {
-    this.#destroyed = true;
-    this.port.onmessage = null;
-    this.#lfo.free();
-    this.#outputBuffer.free();
-    this.#phaseShiftBuffer.free();
-    cachedF32Memory.unregisterListener(this);
-  }
 }
+
 registerProcessor('lfo', LFOProcessor);

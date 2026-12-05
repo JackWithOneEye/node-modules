@@ -1,92 +1,37 @@
 import { EnvelopeTracker } from '../pkg/audio_processors';
-import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
-import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { cachedF32Memory } from './memory';
+import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
+import { WasmProcessorBase } from './helpers/wasm-processor';
 
-class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
-  #envelopeTracker = new EnvelopeTracker(RENDER_QUANTUM_FRAMES, sampleRate);
+const PARAMETERS = /** @type {const} */ ([
+  { name: 'sensitivity', defaultValue: 1.0, minValue: 0.25, maxValue: 5.0, automationRate: 'k-rate' },
+  { name: 'threshold', defaultValue: -60.0, minValue: -60.0, maxValue: 0.0, automationRate: 'k-rate' },
+]);
 
-  #inputBuffer = new HeapAudioBuffer(this.#envelopeTracker.input_buffer_ptr(), 1);
-  #modulationOutputBuffer = new HeapAudioBuffer(this.#envelopeTracker.modulation_output_buffer_ptr(), 1);
-  #triggerOutputBuffer = new HeapAudioBuffer(this.#envelopeTracker.trigger_output_buffer_ptr(), 1);
+/** @extends {WasmProcessorBase<EnvelopeTracker>} */
+class EnvelopeTrackerProcessor extends WasmProcessorBase {
+  static get parameterDescriptors() { return PARAMETERS; }
 
-  #destroyed = false;
+  #input = this.audioBuffer((w) => w.input_buffer_ptr());
+  #modOut = this.audioBuffer((w) => w.modulation_output_buffer_ptr());
+  #trigOut = this.audioBuffer((w) => w.trigger_output_buffer_ptr());
 
   constructor() {
-    super();
-
-    this.port.onmessage = ((e) => {
-      if (this.#destroyed) {
-        return;
-      }
-      if (e.data === 'destroy') {
-        this.#destroy();
-      } else if (e.data === 'reset') {
-        this.#envelopeTracker.reset();
-      }
-    });
-
-    cachedF32Memory.registerListener(this);
+    super(new EnvelopeTracker(RENDER_QUANTUM_FRAMES, sampleRate));
   }
 
-  static get parameterDescriptors() {
-    return /** @type {const} */ ([
-      {
-        name: 'sensitivity',
-        defaultValue: 1.0,
-        minValue: 0.25,
-        maxValue: 5.0,
-        automationRate: 'k-rate',
-      },
-      {
-        name: 'threshold',
-        defaultValue: -60.0,
-        minValue: -60.0,
-        maxValue: 0.0,
-        automationRate: 'k-rate',
-      },
-    ]);
-  }
-
-  recoverMemory() {
-    this.#inputBuffer.recoverMemory(this.#envelopeTracker.input_buffer_ptr());
-    this.#modulationOutputBuffer.recoverMemory(this.#envelopeTracker.modulation_output_buffer_ptr());
-    this.#triggerOutputBuffer.recoverMemory(this.#envelopeTracker.trigger_output_buffer_ptr());
-  }
-
-  /**
-   * @param {Float32Array[][]} inputList 
-   * @param {Float32Array[][]} outputList 
-   * @param {Record<import('./types').ParameterName<typeof EnvelopeTrackerProcessor>, Float32Array>} parameters 
-   */
-  process(inputList, outputList, parameters) {
-    if (this.#destroyed) {
+  /** @param {Float32Array[][]} inputList @param {Float32Array[][]} outputList @param {import('./types').ParamValues<typeof PARAMETERS>} p */
+  process(inputList, outputList, p) {
+    if (this.destroyed) {
       return false;
     }
-
     cachedF32Memory.ensureValid();
-
-    this.#inputBuffer.setChannelData(inputList[0][0], 0);
-
-    this.#envelopeTracker.process(
-      parameters.sensitivity[0],
-      parameters.threshold[0]
-    );
-
-    outputList[0][0].set(this.#modulationOutputBuffer.getChannelData(0));
-    outputList[1][0].set(this.#triggerOutputBuffer.getChannelData(0));
-
+    this.#input.setChannelData(inputList[0][0], 0);
+    this.wasm.process(p.sensitivity[0], p.threshold[0]);
+    outputList[0][0].set(this.#modOut.getChannelData(0));
+    outputList[1][0].set(this.#trigOut.getChannelData(0));
     return true;
   }
-
-  #destroy() {
-    this.#destroyed = true;
-    this.port.onmessage = null;
-    this.#envelopeTracker.free();
-    this.#inputBuffer.free();
-    this.#modulationOutputBuffer.free();
-    this.#triggerOutputBuffer.free();
-    cachedF32Memory.unregisterListener(this);
-  }
 }
+
 registerProcessor('envelope-tracker', EnvelopeTrackerProcessor);
