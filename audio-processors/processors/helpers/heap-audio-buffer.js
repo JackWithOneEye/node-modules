@@ -1,5 +1,5 @@
 import { cachedF32Memory } from '../memory';
-import { BYTES_PER_UNIT, MAX_CHANNEL_COUNT, RENDER_QUANTUM_FRAMES } from './constants';
+import { MAX_CHANNEL_COUNT, RENDER_QUANTUM_FRAMES } from './constants';
 
 export class HeapAudioBuffer {
     /** @type {number} */
@@ -16,6 +16,9 @@ export class HeapAudioBuffer {
 
     /** @type {number} */
     #maxChannelCount;
+
+    /** @type {number} */
+    #zeroedMask = 0;
 
     /**
      * @param {number} dataPtr 
@@ -43,6 +46,7 @@ export class HeapAudioBuffer {
 
     free() {
         this.#data.length = 0;
+        this.#zeroedMask = 0;
     }
 
     getData() {
@@ -66,12 +70,17 @@ export class HeapAudioBuffer {
      * @returns 
      */
     setChannelData(buffer, channelIndex) {
+        const bit = 1 << channelIndex;
         if (!buffer) {
             // a disconnected input is silence, not a replay of the last block
-            this.#data[channelIndex].fill(0);
+            if ((this.#zeroedMask & bit) === 0) {
+                this.#data[channelIndex].fill(0);
+                this.#zeroedMask |= bit;
+            }
             return;
         }
         this.#data[channelIndex].set(buffer);
+        this.#zeroedMask &= ~bit;
     }
 
     isMemoryDetached() {
@@ -100,8 +109,8 @@ export class HeapAudioBuffer {
             const channelStartPtr = this.#dataPtr + i * channelSizeBytes;
             const channelEndPtr = channelStartPtr + channelSizeBytes;
             this.#data[i] = memory.subarray(
-                channelStartPtr >> BYTES_PER_UNIT,
-                channelEndPtr >> BYTES_PER_UNIT
+                channelStartPtr >>> 2,
+                channelEndPtr >>> 2
             );
         }
     }

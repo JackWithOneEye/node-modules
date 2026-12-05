@@ -1,7 +1,7 @@
 import { Distortion } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -17,6 +17,9 @@ class DistortionProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'reset') {
                 this.#distortion.reset();
             } else if (e.data === 'destroy') {
@@ -41,14 +44,9 @@ class DistortionProcessor extends AudioWorkletProcessor {
         ]);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#inputBuffer.recoverMemory(this.#distortion.input_buffer_ptr());
-            this.#outputBuffer.recoverMemory(this.#distortion.output_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#inputBuffer.recoverMemory(this.#distortion.input_buffer_ptr());
+        this.#outputBuffer.recoverMemory(this.#distortion.output_buffer_ptr());
     }
 
     /**
@@ -60,6 +58,8 @@ class DistortionProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const input = inputList[0];
 
@@ -87,11 +87,12 @@ class DistortionProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#distortion.free();
         this.#inputBuffer.free();
         this.#outputBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('distortion', DistortionProcessor);

@@ -1,11 +1,15 @@
-import { ToggleUtil } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 
 const CHANNELS = 2;
+const RAMP_SECONDS = 0.05;
 
 class NoiseGeneratorProcessor extends AudioWorkletProcessor {
     #brownianGenerator = new BrownianNoiseGenerator();
-    #toggleUtil = new ToggleUtil(sampleRate);
+    #rampSamples = Math.trunc(RAMP_SECONDS * sampleRate);
+    #mixB = 0;
+    #targetMixB = 0;
+    #countdown = 0;
+    #step = 0;
 
     #destroyed = false;
 
@@ -13,6 +17,9 @@ class NoiseGeneratorProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'reset') {
                 this.#brownianGenerator.reset();
             } else if (e.data === 'destroy') {
@@ -43,17 +50,42 @@ class NoiseGeneratorProcessor extends AudioWorkletProcessor {
             return false;
         }
 
-        if (parameters.noiseType[0] === 0) {
-            this.#toggleUtil.to_a();
-        } else {
-            this.#toggleUtil.to_b();
+        const target = parameters.noiseType[0] < 0.5 ? 0 : 1;
+        if (target !== this.#targetMixB) {
+            this.#targetMixB = target;
+            if (this.#rampSamples <= 0) {
+                this.#mixB = target;
+                this.#countdown = 0;
+            } else {
+                this.#countdown = this.#rampSamples;
+                this.#step = (target - this.#mixB) / this.#rampSamples;
+            }
         }
 
-        this.#brownianGenerator.generateNormalisedSamples();
-
         const o1 = outputList[0][0];
-        for (let n = 0; n < RENDER_QUANTUM_FRAMES; n++) {
-            o1[n] = this.#toggleUtil.mix(uniformRandomValue(), this.#brownianGenerator.normalisedSamples[n]);
+        if (this.#countdown === 0) {
+            if (this.#mixB === 0) {
+                for (let n = 0; n < RENDER_QUANTUM_FRAMES; n++) {
+                    o1[n] = uniformRandomValue();
+                }
+            } else {
+                this.#brownianGenerator.generateNormalisedSamples(o1);
+            }
+        } else {
+            const brownian = this.#brownianGenerator.normalisedSamples;
+            this.#brownianGenerator.generateNormalisedSamples(brownian);
+            let mixB = this.#mixB;
+            let countdown = this.#countdown;
+            const step = this.#step;
+            for (let n = 0; n < RENDER_QUANTUM_FRAMES; n++) {
+                if (countdown > 0) {
+                    countdown--;
+                    mixB = countdown > 0 ? mixB + step : target;
+                }
+                o1[n] = (1 - mixB) * uniformRandomValue() + mixB * brownian[n];
+            }
+            this.#mixB = mixB;
+            this.#countdown = countdown;
         }
 
         for (let channel = 1; channel < CHANNELS; channel++) {
@@ -64,8 +96,8 @@ class NoiseGeneratorProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
-        this.#toggleUtil.free();
         this.#destroyed = true;
+        this.port.onmessage = null;
     }
 }
 registerProcessor('noise-generator', NoiseGeneratorProcessor);
@@ -79,22 +111,26 @@ class BrownianNoiseGenerator {
     normalisedSamples = new Float32Array(RENDER_QUANTUM_FRAMES);
     #unnormalisedSamples = new Float32Array(RENDER_QUANTUM_FRAMES);
 
-    generateNormalisedSamples() {
-        const init = /** @type {number} */ (this.#unnormalisedSamples.at(-1)) + uniformRandomValue();
-        this.#unnormalisedSamples[0] = init;
+    /**
+     * @param {Float32Array} target
+     */
+    generateNormalisedSamples(target) {
+        const unnorm = this.#unnormalisedSamples;
+        const init = unnorm[RENDER_QUANTUM_FRAMES - 1] + uniformRandomValue();
+        unnorm[0] = init;
         let min = init;
         let max = init;
         for (let i = 1; i < RENDER_QUANTUM_FRAMES; i++) {
-            const next = 0.95 * this.#unnormalisedSamples[i - 1] + uniformRandomValue();
-            this.#unnormalisedSamples[i] = next;
-            min = Math.min(min, next);
-            max = Math.max(max, next);
+            const next = 0.95 * unnorm[i - 1] + uniformRandomValue();
+            unnorm[i] = next;
+            if (next < min) min = next;
+            else if (next > max) max = next;
         }
 
         const rangeInv = 1 / (max - min);
         for (let i = 0; i < RENDER_QUANTUM_FRAMES; i++) {
-            const diff = this.#unnormalisedSamples[i] - min;
-            this.normalisedSamples[i] = 0.8 * ((diff + diff) * rangeInv - 1);
+            const diff = unnorm[i] - min;
+            target[i] = 0.8 * ((diff + diff) * rangeInv - 1);
         }
     }
 

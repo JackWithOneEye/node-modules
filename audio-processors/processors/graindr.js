@@ -2,7 +2,7 @@ import { Graindr } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -24,6 +24,9 @@ class GraindrProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'reset') {
                 this.#graindr.reset();
             } else if (e.data === 'destroy') {
@@ -40,7 +43,8 @@ class GraindrProcessor extends AudioWorkletProcessor {
                 name: 'dryWetMix',
                 defaultValue: 0.0,
                 minValue: 0.0,
-                maxValue: 1.0
+                maxValue: 1.0,
+                automationRate: 'k-rate'
             },
             {
                 name: 'grainSizeMs',
@@ -52,13 +56,15 @@ class GraindrProcessor extends AudioWorkletProcessor {
                 name: 'pitchShift',
                 defaultValue: 0,
                 minValue: -12,
-                maxValue: 12
+                maxValue: 12,
+                automationRate: 'k-rate'
             },
             {
                 name: 'fineTune',
                 defaultValue: 0,
                 minValue: -100,
-                maxValue: 100
+                maxValue: 100,
+                automationRate: 'k-rate'
             },
             {
                 name: 'texture',
@@ -70,7 +76,8 @@ class GraindrProcessor extends AudioWorkletProcessor {
                 name: 'stretch',
                 defaultValue: 1,
                 minValue: 1,
-                maxValue: 4
+                maxValue: 4,
+                automationRate: 'k-rate'
             },
             {
                 name: 'shimmer',
@@ -107,19 +114,14 @@ class GraindrProcessor extends AudioWorkletProcessor {
         ]);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#inputBuffer.recoverMemory(this.#graindr.input_buffer_ptr());
-            this.#outputBuffer.recoverMemory(this.#graindr.output_buffer_ptr());
-            this.#feedbackBuffer.recoverMemory(this.#graindr.feedback_buffer_ptr());
-            this.#grainSizeMsBuffer.recoverMemory(this.#graindr.grain_size_ms_buffer_ptr());
-            this.#hiCutFreqBuffer.recoverMemory(this.#graindr.hi_cut_freq_buffer_ptr());
-            this.#shimmerBuffer.recoverMemory(this.#graindr.shimmer_buffer_ptr());
-            this.#textureBuffer.recoverMemory(this.#graindr.texture_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#inputBuffer.recoverMemory(this.#graindr.input_buffer_ptr());
+        this.#outputBuffer.recoverMemory(this.#graindr.output_buffer_ptr());
+        this.#feedbackBuffer.recoverMemory(this.#graindr.feedback_buffer_ptr());
+        this.#grainSizeMsBuffer.recoverMemory(this.#graindr.grain_size_ms_buffer_ptr());
+        this.#hiCutFreqBuffer.recoverMemory(this.#graindr.hi_cut_freq_buffer_ptr());
+        this.#shimmerBuffer.recoverMemory(this.#graindr.shimmer_buffer_ptr());
+        this.#textureBuffer.recoverMemory(this.#graindr.texture_buffer_ptr());
     }
 
     /**
@@ -131,6 +133,8 @@ class GraindrProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const input = inputList[0];
         const inputChannels = input.length - 1;
@@ -146,9 +150,9 @@ class GraindrProcessor extends AudioWorkletProcessor {
 
         this.#graindr.process(
             parameters.dryWetMix[0],
-            parameters.pitchShift[0],
-            parameters.fineTune[0],
-            parameters.stretch[0],
+            Math.round(parameters.pitchShift[0]),
+            Math.round(parameters.fineTune[0]),
+            Math.round(parameters.stretch[0]),
             parameters.playbackDirection[0],
             parameters.toneType[0],
         );
@@ -160,11 +164,17 @@ class GraindrProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#graindr.free();
         this.#inputBuffer.free();
         this.#outputBuffer.free();
+        this.#feedbackBuffer.free();
+        this.#grainSizeMsBuffer.free();
+        this.#hiCutFreqBuffer.free();
+        this.#shimmerBuffer.free();
+        this.#textureBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('graindr', GraindrProcessor);

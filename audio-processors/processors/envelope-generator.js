@@ -1,7 +1,7 @@
 import { EnvelopeGenerator } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 class EnvelopeGeneratorProcessor extends AudioWorkletProcessor {
   #envelopeGenerator = new EnvelopeGenerator(RENDER_QUANTUM_FRAMES, sampleRate);
@@ -17,6 +17,9 @@ class EnvelopeGeneratorProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'reset') {
         this.#envelopeGenerator.reset();
       } else if (e.data === 'destroy') {
@@ -33,45 +36,45 @@ class EnvelopeGeneratorProcessor extends AudioWorkletProcessor {
         name: 'attack',
         defaultValue: 1.0,
         minValue: 0.0,
-        maxValue: 5000.0
+        maxValue: 5000.0,
+        automationRate: 'k-rate'
       },
       {
         name: 'decay',
         defaultValue: 1.0,
         minValue: 0.0,
-        maxValue: 5000.0
+        maxValue: 5000.0,
+        automationRate: 'k-rate'
       },
       {
         name: 'sustain',
         defaultValue: 1.0,
         minValue: 0.0,
-        maxValue: 1.0
+        maxValue: 1.0,
+        automationRate: 'k-rate'
       },
       {
         name: 'release',
         defaultValue: 1.0,
         minValue: 0.0,
-        maxValue: 5000.0
+        maxValue: 5000.0,
+        automationRate: 'k-rate'
       },
       {
         name: 'applyVelocity',
         defaultValue: 0.0,
         minValue: 0.0,
-        maxValue: 1.0
+        maxValue: 1.0,
+        automationRate: 'k-rate'
       }
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#triggerInputBuffer.recoverMemory(this.#envelopeGenerator.trigger_input_buffer_ptr());
-      this.#retriggerInputBuffer.recoverMemory(this.#envelopeGenerator.retrigger_input_buffer_ptr());
-      this.#velocityInputBuffer.recoverMemory(this.#envelopeGenerator.velocity_input_buffer_ptr());
-      this.#outputBuffer.recoverMemory(this.#envelopeGenerator.output_buffer_ptr());
-    }
+  recoverMemory() {
+    this.#triggerInputBuffer.recoverMemory(this.#envelopeGenerator.trigger_input_buffer_ptr());
+    this.#retriggerInputBuffer.recoverMemory(this.#envelopeGenerator.retrigger_input_buffer_ptr());
+    this.#velocityInputBuffer.recoverMemory(this.#envelopeGenerator.velocity_input_buffer_ptr());
+    this.#outputBuffer.recoverMemory(this.#envelopeGenerator.output_buffer_ptr());
   }
 
   /**
@@ -83,6 +86,8 @@ class EnvelopeGeneratorProcessor extends AudioWorkletProcessor {
     if (this.#destroyed) {
       return false;
     }
+
+    cachedF32Memory.ensureValid();
 
     this.#triggerInputBuffer.setChannelData(inputList[0][0], 0);
     this.#retriggerInputBuffer.setChannelData(inputList[1][0], 0);
@@ -102,13 +107,14 @@ class EnvelopeGeneratorProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#envelopeGenerator.free();
     this.#triggerInputBuffer.free();
     this.#retriggerInputBuffer.free();
     this.#velocityInputBuffer.free();
     this.#outputBuffer.free();
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('envelope-generator', EnvelopeGeneratorProcessor);

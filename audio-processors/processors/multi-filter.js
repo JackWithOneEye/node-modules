@@ -2,7 +2,7 @@ import { MultiFilter } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -25,6 +25,9 @@ class MultiFilterProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'reset') {
                 this.#multiFilter.reset();
             } else if (e.data === 'destroy') {
@@ -54,19 +57,14 @@ class MultiFilterProcessor extends AudioWorkletProcessor {
         ]);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#inputBuffer.recoverMemory(this.#multiFilter.input_buffer_ptr());
-            this.#bpfOutBuffer.recoverMemory(this.#multiFilter.bpf_out_buffer_ptr());
-            this.#bsfOutBuffer.recoverMemory(this.#multiFilter.bsf_out_buffer_ptr());
-            this.#hpfOutBuffer.recoverMemory(this.#multiFilter.hpf_out_buffer_ptr());
-            this.#lpfOutBuffer.recoverMemory(this.#multiFilter.lpf_out_buffer_ptr());
-            this.#fcBuffer.recoverMemory(this.#multiFilter.f_c_buffer_ptr());
-            this.#qBuffer.recoverMemory(this.#multiFilter.q_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#inputBuffer.recoverMemory(this.#multiFilter.input_buffer_ptr());
+        this.#bpfOutBuffer.recoverMemory(this.#multiFilter.bpf_out_buffer_ptr());
+        this.#bsfOutBuffer.recoverMemory(this.#multiFilter.bsf_out_buffer_ptr());
+        this.#hpfOutBuffer.recoverMemory(this.#multiFilter.hpf_out_buffer_ptr());
+        this.#lpfOutBuffer.recoverMemory(this.#multiFilter.lpf_out_buffer_ptr());
+        this.#fcBuffer.recoverMemory(this.#multiFilter.f_c_buffer_ptr());
+        this.#qBuffer.recoverMemory(this.#multiFilter.q_buffer_ptr());
     }
 
     /**
@@ -78,6 +76,8 @@ class MultiFilterProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const input = inputList[0];
 
@@ -101,14 +101,17 @@ class MultiFilterProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#multiFilter.free();
         this.#inputBuffer.free();
         this.#bpfOutBuffer.free();
         this.#bsfOutBuffer.free();
         this.#hpfOutBuffer.free();
         this.#lpfOutBuffer.free();
+        this.#fcBuffer.free();
+        this.#qBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('multi-filter', MultiFilterProcessor);

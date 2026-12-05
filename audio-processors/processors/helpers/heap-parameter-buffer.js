@@ -1,5 +1,7 @@
 import { cachedF32Memory } from '../memory';
-import { BYTES_PER_UNIT, RENDER_QUANTUM_FRAMES } from './constants';
+import { RENDER_QUANTUM_FRAMES } from './constants';
+
+const EMPTY_F32 = new Float32Array(0);
 
 export class HeapParameterBuffer {
     /** @type {number} */
@@ -10,6 +12,9 @@ export class HeapParameterBuffer {
 
     /** @type {number} */
     #dataPtr;
+
+    /** @type {number} */
+    #lastConst = NaN;
 
     /**
      * @param {number} dataPtr 
@@ -24,6 +29,11 @@ export class HeapParameterBuffer {
         this.#data = this.#allocateHeap();
     }
 
+    free() {
+        this.#data = EMPTY_F32;
+        this.#lastConst = NaN;
+    }
+
     /**
      * @param {Float32Array} buffer 
      */
@@ -32,10 +42,16 @@ export class HeapParameterBuffer {
             return;
         }
         if (buffer.length === 1) {
-            this.#data.fill(buffer[0]);
+            const value = buffer[0];
+            if (value === this.#lastConst) {
+                return;
+            }
+            this.#data.fill(value);
+            this.#lastConst = value;
             return;
         }
         this.#data.set(buffer);
+        this.#lastConst = NaN;
     }
 
     isMemoryDetached() {
@@ -48,14 +64,15 @@ export class HeapParameterBuffer {
     recoverMemory(dataPtr) {
         this.#dataPtr = dataPtr;
         this.#data = this.#allocateHeap();
+        this.#lastConst = NaN;
     }
 
     #allocateHeap() {
         const memory = cachedF32Memory.get();
         const bufferSizeBytes = this.#bufferFrameLength * Float32Array.BYTES_PER_ELEMENT;
         return memory.subarray(
-            this.#dataPtr >> BYTES_PER_UNIT,
-            this.#dataPtr + bufferSizeBytes >> BYTES_PER_UNIT
+            this.#dataPtr >>> 2,
+            (this.#dataPtr + bufferSizeBytes) >>> 2
         );
     }
 }

@@ -1,7 +1,7 @@
 import { EnvelopeTracker } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
   #envelopeTracker = new EnvelopeTracker(RENDER_QUANTUM_FRAMES, sampleRate);
@@ -16,6 +16,9 @@ class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'destroy') {
         this.#destroy();
       } else if (e.data === 'reset') {
@@ -33,25 +36,22 @@ class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
         defaultValue: 1.0,
         minValue: 0.25,
         maxValue: 5.0,
+        automationRate: 'k-rate',
       },
       {
         name: 'threshold',
         defaultValue: -60.0,
         minValue: -60.0,
         maxValue: 0.0,
+        automationRate: 'k-rate',
       },
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#inputBuffer.recoverMemory(this.#envelopeTracker.input_buffer_ptr());
-      this.#modulationOutputBuffer.recoverMemory(this.#envelopeTracker.modulation_output_buffer_ptr());
-      this.#triggerOutputBuffer.recoverMemory(this.#envelopeTracker.trigger_output_buffer_ptr());
-    }
+  recoverMemory() {
+    this.#inputBuffer.recoverMemory(this.#envelopeTracker.input_buffer_ptr());
+    this.#modulationOutputBuffer.recoverMemory(this.#envelopeTracker.modulation_output_buffer_ptr());
+    this.#triggerOutputBuffer.recoverMemory(this.#envelopeTracker.trigger_output_buffer_ptr());
   }
 
   /**
@@ -63,6 +63,8 @@ class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
     if (this.#destroyed) {
       return false;
     }
+
+    cachedF32Memory.ensureValid();
 
     this.#inputBuffer.setChannelData(inputList[0][0], 0);
 
@@ -78,12 +80,13 @@ class EnvelopeTrackerProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#envelopeTracker.free();
     this.#inputBuffer.free();
     this.#modulationOutputBuffer.free();
     this.#triggerOutputBuffer.free();
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('envelope-tracker', EnvelopeTrackerProcessor);

@@ -1,44 +1,56 @@
 import { initSync } from '../pkg/audio_processors';
 import wasmBinary from '../pkg/audio_processors_bg.wasm';
 
-export const MEMORY_DETACHED_EVENT = 'memoryDetached';
-
-class CachedWasmF32Memory extends EventTarget {
+class CachedWasmF32Memory {
   /** @type {Float32Array} */
   #cache;
 
   /** @type {WebAssembly.Memory} */
   #memory;
 
+  /** @type {Set<{ recoverMemory(): void }>} */
+  #listeners = new Set();
+
   /**
-   * @param {WebAssembly.Memory} memory 
+   * @param {WebAssembly.Memory} memory
    */
   constructor(memory) {
-    super();
-    this.#memory = memory
+    this.#memory = memory;
     this.#cache = new Float32Array(this.#memory.buffer);
   }
 
   get() {
     if (this.#cache.byteLength === 0) {
-      this.#cache = new Float32Array(this.#memory.buffer);
-      this.dispatchEvent(new Event(MEMORY_DETACHED_EVENT))
+      this.#refresh();
     }
     return this.#cache;
   }
 
-  /**
-   * @param {EventListenerOrEventListenerObject} listener 
-   */
-  registerListener(listener) {
-    this.addEventListener(MEMORY_DETACHED_EVENT, listener);
+  ensureValid() {
+    if (this.#cache.byteLength === 0) {
+      this.#refresh();
+    }
+  }
+
+  #refresh() {
+    this.#cache = new Float32Array(this.#memory.buffer);
+    for (const listener of this.#listeners) {
+      listener.recoverMemory();
+    }
   }
 
   /**
-   * @param {EventListenerOrEventListenerObject} listener 
+   * @param {{ recoverMemory(): void }} listener
+   */
+  registerListener(listener) {
+    this.#listeners.add(listener);
+  }
+
+  /**
+   * @param {{ recoverMemory(): void }} listener
    */
   unregisterListener(listener) {
-    this.removeEventListener(MEMORY_DETACHED_EVENT, listener);
+    this.#listeners.delete(listener);
   }
 }
 

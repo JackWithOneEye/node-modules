@@ -2,7 +2,7 @@ import { LFO, LFOPolarity, LFOWaveform } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 class LFOProcessor extends AudioWorkletProcessor {
   #lfo = new LFO(RENDER_QUANTUM_FRAMES, sampleRate);
@@ -16,6 +16,9 @@ class LFOProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'destroy') {
         this.#destroy();
       } else if (e.data === 'reset') {
@@ -33,6 +36,7 @@ class LFOProcessor extends AudioWorkletProcessor {
         defaultValue: 0.1,
         minValue: 0.1,
         maxValue: 20,
+        automationRate: 'k-rate',
       },
       {
         name: 'phase',
@@ -45,24 +49,21 @@ class LFOProcessor extends AudioWorkletProcessor {
         defaultValue: LFOPolarity.Bipolar,
         minValue: LFOPolarity.Bipolar,
         maxValue: LFOPolarity.Unipolar,
+        automationRate: 'k-rate',
       },
       {
         name: 'waveform',
         defaultValue: LFOWaveform.Sine,
         minValue: LFOWaveform.Sine,
         maxValue: LFOWaveform.RSH,
+        automationRate: 'k-rate',
       },
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#outputBuffer.recoverMemory(this.#lfo.output_buffer_ptr());
-      this.#phaseShiftBuffer.recoverMemory(this.#lfo.phase_shift_buffer_ptr());
-    }
+  recoverMemory() {
+    this.#outputBuffer.recoverMemory(this.#lfo.output_buffer_ptr());
+    this.#phaseShiftBuffer.recoverMemory(this.#lfo.phase_shift_buffer_ptr());
   }
 
   /**
@@ -74,6 +75,8 @@ class LFOProcessor extends AudioWorkletProcessor {
     if (this.#destroyed) {
       return false;
     }
+
+    cachedF32Memory.ensureValid();
 
     this.#phaseShiftBuffer.setData(parameters.phase);
 
@@ -89,10 +92,12 @@ class LFOProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#lfo.free();
     this.#outputBuffer.free();
+    this.#phaseShiftBuffer.free();
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('lfo', LFOProcessor);

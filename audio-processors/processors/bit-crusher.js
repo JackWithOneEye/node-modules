@@ -1,7 +1,7 @@
 import { BitCrusher } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -17,6 +17,9 @@ class BitCrusherProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'reset') {
                 this.#bitCrusher.reset();
             } else if (e.data === 'destroy') {
@@ -39,14 +42,9 @@ class BitCrusherProcessor extends AudioWorkletProcessor {
         ]);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#inputBuffer.recoverMemory(this.#bitCrusher.input_buffer_ptr());
-            this.#outputBuffer.recoverMemory(this.#bitCrusher.output_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#inputBuffer.recoverMemory(this.#bitCrusher.input_buffer_ptr());
+        this.#outputBuffer.recoverMemory(this.#bitCrusher.output_buffer_ptr());
     }
 
     /**
@@ -58,6 +56,8 @@ class BitCrusherProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const input = inputList[0];
 
@@ -76,11 +76,12 @@ class BitCrusherProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#bitCrusher.free();
         this.#inputBuffer.free();
         this.#outputBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('bit-crusher', BitCrusherProcessor);

@@ -2,7 +2,7 @@ import { FMOscillator } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 class FMOscillatorProcessor extends AudioWorkletProcessor {
   #fmOscillator = new FMOscillator(RENDER_QUANTUM_FRAMES, sampleRate, 2);
@@ -17,6 +17,9 @@ class FMOscillatorProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'destroy') {
         this.#destroy();
       } else if (e.data === 'reset') {
@@ -40,6 +43,7 @@ class FMOscillatorProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'phaseShift',
@@ -50,15 +54,10 @@ class FMOscillatorProcessor extends AudioWorkletProcessor {
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#outputBuffer.recoverMemory(this.#fmOscillator.output_buffer_ptr());
-      this.#frequencyBuffer.recoverMemory(this.#fmOscillator.frequency_buffer_ptr());
-      this.#phaseShiftBuffer.recoverMemory(this.#fmOscillator.phase_shift_buffer_ptr());
-    }
+  recoverMemory() {
+    this.#outputBuffer.recoverMemory(this.#fmOscillator.output_buffer_ptr());
+    this.#frequencyBuffer.recoverMemory(this.#fmOscillator.frequency_buffer_ptr());
+    this.#phaseShiftBuffer.recoverMemory(this.#fmOscillator.phase_shift_buffer_ptr());
   }
 
   /**
@@ -70,6 +69,8 @@ class FMOscillatorProcessor extends AudioWorkletProcessor {
     if (this.#destroyed) {
       return false;
     }
+
+    cachedF32Memory.ensureValid();
 
     this.#frequencyBuffer.setData(parameters.frequency);
     this.#phaseShiftBuffer.setData(parameters.phaseShift);
@@ -85,10 +86,13 @@ class FMOscillatorProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#fmOscillator.free();
     this.#outputBuffer.free();
+    this.#frequencyBuffer.free();
+    this.#phaseShiftBuffer.free();
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('fm-oscillator', FMOscillatorProcessor);

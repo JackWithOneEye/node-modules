@@ -2,7 +2,7 @@ import { Phaser } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -22,6 +22,9 @@ class PhaserProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'reset') {
         this.#phaser.reset();
       } else if (e.data === 'destroy') {
@@ -72,17 +75,12 @@ class PhaserProcessor extends AudioWorkletProcessor {
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#inputBuffer.recoverMemory(this.#phaser.input_buffer_ptr());
-      this.#outputBuffer.recoverMemory(this.#phaser.output_buffer_ptr());
-      this.#modulationBuffer.recoverMemory(this.#phaser.modulation_buffer_ptr());
-      this.#depthBuffer.recoverMemory(this.#phaser.depth_buffer_ptr());
-      this.#intensityBuffer.recoverMemory(this.#phaser.intensity_buffer_ptr());
-    }
+  recoverMemory() {
+    this.#inputBuffer.recoverMemory(this.#phaser.input_buffer_ptr());
+    this.#outputBuffer.recoverMemory(this.#phaser.output_buffer_ptr());
+    this.#modulationBuffer.recoverMemory(this.#phaser.modulation_buffer_ptr());
+    this.#depthBuffer.recoverMemory(this.#phaser.depth_buffer_ptr());
+    this.#intensityBuffer.recoverMemory(this.#phaser.intensity_buffer_ptr());
   }
 
   /**
@@ -94,6 +92,8 @@ class PhaserProcessor extends AudioWorkletProcessor {
     if (this.#destroyed) {
       return false;
     }
+
+    cachedF32Memory.ensureValid();
 
     const input = inputList[0];
 
@@ -115,11 +115,15 @@ class PhaserProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#phaser.free();
     this.#inputBuffer.free();
     this.#outputBuffer.free();
+    this.#modulationBuffer.free();
+    this.#depthBuffer.free();
+    this.#intensityBuffer.free();
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('phaser', PhaserProcessor);

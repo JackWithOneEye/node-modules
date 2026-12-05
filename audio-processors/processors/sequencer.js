@@ -1,25 +1,30 @@
 import { Sequencer } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 class SequencerProcessor extends AudioWorkletProcessor {
     #sequencer = new Sequencer(RENDER_QUANTUM_FRAMES);
 
     #gateInBuffer = new HeapAudioBuffer(this.#sequencer.gate_in_buffer_ptr(), 1);
     #outputBuffer = new HeapAudioBuffer(this.#sequencer.output_buffer_ptr(), 1);
-    #valuesBuffer = new HeapAudioBuffer(this.#sequencer.values_buffer_ptr(), 1);
+    #valuesBuffer = new HeapAudioBuffer(this.#sequencer.values_buffer_ptr(), 1, 32);
 
     #destroyed = false;
+    #lastStep = -1;
 
     constructor() {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'destroy') {
                 this.#destroy();
             } else if (e.data === 'reset') {
                 this.#sequencer.reset();
+                this.#lastStep = -1;
             }
         });
 
@@ -33,12 +38,14 @@ class SequencerProcessor extends AudioWorkletProcessor {
                 defaultValue: 0,
                 minValue: -1,
                 maxValue: 1,
+                automationRate: 'k-rate',
             },
             {
                 name: 'numSteps',
                 defaultValue: 4,
                 minValue: 1,
                 maxValue: 16,
+                automationRate: 'k-rate',
             },
             {
                 name: 'value0',
@@ -124,15 +131,10 @@ class SequencerProcessor extends AudioWorkletProcessor {
         ]);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#gateInBuffer.recoverMemory(this.#sequencer.gate_in_buffer_ptr());
-            this.#outputBuffer.recoverMemory(this.#sequencer.output_buffer_ptr());
-            this.#valuesBuffer.recoverMemory(this.#sequencer.values_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#gateInBuffer.recoverMemory(this.#sequencer.gate_in_buffer_ptr());
+        this.#outputBuffer.recoverMemory(this.#sequencer.output_buffer_ptr());
+        this.#valuesBuffer.recoverMemory(this.#sequencer.values_buffer_ptr());
     }
 
     /**
@@ -144,6 +146,8 @@ class SequencerProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const gateIn = inputList[0][0];
         this.#gateInBuffer.setChannelData(gateIn, 0);
@@ -169,18 +173,22 @@ class SequencerProcessor extends AudioWorkletProcessor {
 
         outputList[0][0].set(this.#outputBuffer.getChannelData(0));
 
-        this.port.postMessage({ currentStep });
+        if (currentStep !== this.#lastStep) {
+            this.#lastStep = currentStep;
+            this.port.postMessage({ currentStep });
+        }
 
         return true;
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#sequencer.free();
         this.#gateInBuffer.free();
         this.#outputBuffer.free();
         this.#valuesBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('sequencer', SequencerProcessor);

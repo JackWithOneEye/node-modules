@@ -2,7 +2,13 @@ import { FMSynthesizer } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
 import { HeapParameterBuffer } from './helpers/heap-parameter-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
+
+const OP_LEVEL_KEYS = /** @type {const} */ (['op1Level', 'op2Level', 'op3Level', 'op4Level', 'op5Level', 'op6Level']);
+const OP_ATTACK_KEYS = /** @type {const} */ (['op1Attack', 'op2Attack', 'op3Attack', 'op4Attack', 'op5Attack', 'op6Attack']);
+const OP_DECAY_KEYS = /** @type {const} */ (['op1Decay', 'op2Decay', 'op3Decay', 'op4Decay', 'op5Decay', 'op6Decay']);
+const OP_SUSTAIN_KEYS = /** @type {const} */ (['op1Sustain', 'op2Sustain', 'op3Sustain', 'op4Sustain', 'op5Sustain', 'op6Sustain']);
+const OP_RELEASE_KEYS = /** @type {const} */ (['op1Release', 'op2Release', 'op3Release', 'op4Release', 'op5Release', 'op6Release']);
 
 class FMVoiceProcessor extends AudioWorkletProcessor {
   #fmSynth = new FMSynthesizer(RENDER_QUANTUM_FRAMES, sampleRate, 2);
@@ -60,6 +66,9 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
     super();
 
     this.port.onmessage = ((e) => {
+      if (this.#destroyed) {
+        return;
+      }
       if (e.data === 'destroy') {
         this.#destroy();
       } else if (e.data === 'reset') {
@@ -77,6 +86,7 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 1,
         minValue: 1,
         maxValue: 32,
+        automationRate: 'k-rate',
       },
       // Operator 1
       {
@@ -90,12 +100,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op1FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op1Attack',
@@ -133,12 +145,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op2FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op2Attack',
@@ -176,12 +190,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op3FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op3Attack',
@@ -219,12 +235,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op4FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op4Attack',
@@ -262,12 +280,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op5FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op5Attack',
@@ -305,12 +325,14 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
         defaultValue: 0,
         minValue: -24,
         maxValue: 24,
+        automationRate: 'k-rate',
       },
       {
         name: 'op6FineTune',
         defaultValue: 0,
         minValue: -100,
         maxValue: 100,
+        automationRate: 'k-rate',
       },
       {
         name: 'op6Attack',
@@ -339,22 +361,17 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
     ]);
   }
 
-  /**
-   * @param {Event} e 
-   */
-  handleEvent(e) {
-    if (e.type === MEMORY_DETACHED_EVENT) {
-      this.#outputBuffer.recoverMemory(this.#fmSynth.output_buffer_ptr());
-      this.#frequencyInputBuffer.recoverMemory(this.#fmSynth.frequency_input_buffer_ptr());
-      this.#triggerInputBuffer.recoverMemory(this.#fmSynth.trigger_input_buffer_ptr());
-      this.#retriggerInputBuffer.recoverMemory(this.#fmSynth.retrigger_input_buffer_ptr());
-      for (let i = 0; i < 6; i++) {
-        this.#operatorLevelBuffers[i].recoverMemory(this.#fmSynth.operator_level_ptr(i));
-        this.#operatorAttackBuffers[i].recoverMemory(this.#fmSynth.operator_attack_ptr(i));
-        this.#operatorDecayBuffers[i].recoverMemory(this.#fmSynth.operator_decay_ptr(i));
-        this.#operatorSustainBuffers[i].recoverMemory(this.#fmSynth.operator_sustain_ptr(i));
-        this.#operatorReleaseBuffers[i].recoverMemory(this.#fmSynth.operator_release_ptr(i));
-      }
+  recoverMemory() {
+    this.#outputBuffer.recoverMemory(this.#fmSynth.output_buffer_ptr());
+    this.#frequencyInputBuffer.recoverMemory(this.#fmSynth.frequency_input_buffer_ptr());
+    this.#triggerInputBuffer.recoverMemory(this.#fmSynth.trigger_input_buffer_ptr());
+    this.#retriggerInputBuffer.recoverMemory(this.#fmSynth.retrigger_input_buffer_ptr());
+    for (let i = 0; i < 6; i++) {
+      this.#operatorLevelBuffers[i].recoverMemory(this.#fmSynth.operator_level_ptr(i));
+      this.#operatorAttackBuffers[i].recoverMemory(this.#fmSynth.operator_attack_ptr(i));
+      this.#operatorDecayBuffers[i].recoverMemory(this.#fmSynth.operator_decay_ptr(i));
+      this.#operatorSustainBuffers[i].recoverMemory(this.#fmSynth.operator_sustain_ptr(i));
+      this.#operatorReleaseBuffers[i].recoverMemory(this.#fmSynth.operator_release_ptr(i));
     }
   }
 
@@ -368,26 +385,24 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
       return false;
     }
 
+    cachedF32Memory.ensureValid();
+
     // Set operator parameter buffers (shared across all voices)
     for (let i = 0; i < 6; i++) {
-      const idx = /** @type {1 | 2 | 3 | 4 | 5 | 6} */ (i + 1);
-      this.#operatorLevelBuffers[i].setData(parameters[`op${idx}Level`]);
-      this.#operatorAttackBuffers[i].setData(parameters[`op${idx}Attack`]);
-      this.#operatorDecayBuffers[i].setData(parameters[`op${idx}Decay`]);
-      this.#operatorSustainBuffers[i].setData(parameters[`op${idx}Sustain`]);
-      this.#operatorReleaseBuffers[i].setData(parameters[`op${idx}Release`]);
+      this.#operatorLevelBuffers[i].setData(parameters[OP_LEVEL_KEYS[i]]);
+      this.#operatorAttackBuffers[i].setData(parameters[OP_ATTACK_KEYS[i]]);
+      this.#operatorDecayBuffers[i].setData(parameters[OP_DECAY_KEYS[i]]);
+      this.#operatorSustainBuffers[i].setData(parameters[OP_SUSTAIN_KEYS[i]]);
+      this.#operatorReleaseBuffers[i].setData(parameters[OP_RELEASE_KEYS[i]]);
     }
 
+    const freqInput = inputList[0];
+    const triggerInput = inputList[1];
+    const retriggerInput = inputList[2];
     for (let voice = 0; voice < 8; voice++) {
-      if (inputList[0]?.[voice]) {
-        this.#frequencyInputBuffer.setChannelData(inputList[0][voice], voice);
-      }
-      if (inputList[1]?.[voice]) {
-        this.#triggerInputBuffer.setChannelData(inputList[1][voice], voice);
-      }
-      if (inputList[2]?.[voice]) {
-        this.#retriggerInputBuffer.setChannelData(inputList[2][voice], voice);
-      }
+      this.#frequencyInputBuffer.setChannelData(freqInput[voice], voice);
+      this.#triggerInputBuffer.setChannelData(triggerInput[voice], voice);
+      this.#retriggerInputBuffer.setChannelData(retriggerInput[voice], voice);
     }
 
     this.#fmSynth.process(
@@ -414,13 +429,21 @@ class FMVoiceProcessor extends AudioWorkletProcessor {
   }
 
   #destroy() {
+    this.#destroyed = true;
+    this.port.onmessage = null;
     this.#fmSynth.free();
     this.#outputBuffer.free();
     this.#frequencyInputBuffer.free();
     this.#triggerInputBuffer.free();
     this.#retriggerInputBuffer.free();
+    for (let i = 0; i < 6; i++) {
+      this.#operatorLevelBuffers[i].free();
+      this.#operatorAttackBuffers[i].free();
+      this.#operatorDecayBuffers[i].free();
+      this.#operatorSustainBuffers[i].free();
+      this.#operatorReleaseBuffers[i].free();
+    }
     cachedF32Memory.unregisterListener(this);
-    this.#destroyed = true;
   }
 }
 registerProcessor('fm-voice', FMVoiceProcessor);

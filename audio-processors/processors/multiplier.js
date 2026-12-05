@@ -1,7 +1,7 @@
 import { Multiplier } from '../pkg/audio_processors';
 import { RENDER_QUANTUM_FRAMES } from './helpers/constants';
 import { HeapAudioBuffer } from './helpers/heap-audio-buffer';
-import { MEMORY_DETACHED_EVENT, cachedF32Memory } from './memory';
+import { cachedF32Memory } from './memory';
 
 const CHANNELS = 2;
 
@@ -19,6 +19,9 @@ class MultiplierProcessor extends AudioWorkletProcessor {
         super();
 
         this.port.onmessage = ((e) => {
+            if (this.#destroyed) {
+                return;
+            }
             if (e.data === 'destroy') {
                 this.#destroy();
             }
@@ -27,15 +30,10 @@ class MultiplierProcessor extends AudioWorkletProcessor {
         cachedF32Memory.registerListener(this);
     }
 
-    /**
-     * @param {Event} e 
-     */
-    handleEvent(e) {
-        if (e.type === MEMORY_DETACHED_EVENT) {
-            this.#input1Buffer.recoverMemory(this.#multiplier.input_1_buffer_ptr());
-            this.#input2Buffer.recoverMemory(this.#multiplier.input_2_buffer_ptr());
-            this.#outputBuffer.recoverMemory(this.#multiplier.output_buffer_ptr());
-        }
+    recoverMemory() {
+        this.#input1Buffer.recoverMemory(this.#multiplier.input_1_buffer_ptr());
+        this.#input2Buffer.recoverMemory(this.#multiplier.input_2_buffer_ptr());
+        this.#outputBuffer.recoverMemory(this.#multiplier.output_buffer_ptr());
     }
 
     /**
@@ -46,6 +44,8 @@ class MultiplierProcessor extends AudioWorkletProcessor {
         if (this.#destroyed) {
             return false;
         }
+
+        cachedF32Memory.ensureValid();
 
         const input1 = inputList[0];
         const input1Channels = input1.length - 1;
@@ -67,12 +67,13 @@ class MultiplierProcessor extends AudioWorkletProcessor {
     }
 
     #destroy() {
+        this.#destroyed = true;
+        this.port.onmessage = null;
         this.#multiplier.free();
         this.#input1Buffer.free();
         this.#input2Buffer.free();
         this.#outputBuffer.free();
         cachedF32Memory.unregisterListener(this);
-        this.#destroyed = true;
     }
 }
 registerProcessor('multiplier', MultiplierProcessor);
