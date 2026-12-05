@@ -15,9 +15,6 @@ export const useFrequencyParam = (name: string, defaultHzValue: number, minFreqH
     return minFreqHz * Math.pow(2, powFactor * scaled)
   }
 
-  // const scaled = ref(Math.round(hzToScaled(defaultHzValue)))
-  // const hz = computed(() => scaledToHz(scaled.value))
-
   const [scaled, hz] = useAudioParam(name, defaultHzValue, setAudioParam, {
     toActual: scaledToHz,
     toScaled: hzToScaled,
@@ -27,7 +24,5 @@ export const useFrequencyParam = (name: string, defaultHzValue: number, minFreqH
     scaled,
     hz,
     controlRange,
-    // hzToScaled,
-    // scaledToHz,
   }
 }

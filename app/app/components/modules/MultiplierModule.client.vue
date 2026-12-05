@@ -56,9 +56,7 @@ onUnmounted(() => {
       />
       <ModulePortRail
         position="right"
-        :ports="[
-          { id: 'output', label: 'out', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'output', label: 'out', signal: 'audio' }]"
       />
     </div>
   </BaseModuleShell>

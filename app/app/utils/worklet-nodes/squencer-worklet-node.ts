@@ -9,10 +9,10 @@ type ParamOptions = {
 }
 
 class SequencerWorkletNodeBase extends AudioWorkletNode {
-  readonly gateThreshold: AudioParam
-  readonly numSteps: AudioParam
+  readonly gateThreshold = this.parameters.get('gateThreshold')!
+  readonly numSteps = this.parameters.get('numSteps')!
 
-  readonly valueParams: AudioParam[]
+  readonly valueParams = Array.from({ length: NUM_VALUES }, (_, i) => this.parameters.get(`value${i}`)!)
 
   private prevStep = -1
 
@@ -40,14 +40,6 @@ class SequencerWorkletNodeBase extends AudioWorkletNode {
         numSteps: options?.numSteps,
       },
     })
-
-    this.gateThreshold = this.parameters.get('gateThreshold')!
-    this.numSteps = this.parameters.get('numSteps')!
-
-    this.valueParams = []
-    for (let i = 0; i < NUM_VALUES; i++) {
-      this.valueParams.push(this.parameters.get(`value${i}`)!)
-    }
 
     if (currentStepCb) {
       this.port.onmessage = (e) => {

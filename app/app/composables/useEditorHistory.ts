@@ -27,7 +27,6 @@ type AttachedFlow = {
   setEdges: (edges: Edge[]) => void
   getNodes: () => Node[]
   getEdges: () => Edge[]
-  onNodesInitialized: (cb: () => void) => { off: () => void }
   audioConnect: AudioWire
   audioDisconnect: AudioWire
 }
@@ -266,7 +265,6 @@ export function useEditorHistory() {
       setEdges: edges => flow.setEdges(edges),
       getNodes: () => flow.getNodes.value,
       getEdges: () => flow.getEdges.value,
-      onNodesInitialized: cb => flow.onNodesInitialized(cb),
       audioConnect: opts.audioConnect,
       audioDisconnect: opts.audioDisconnect,
     }

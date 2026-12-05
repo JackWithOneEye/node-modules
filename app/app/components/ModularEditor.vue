@@ -166,371 +166,103 @@ const { onDragOver, onDrop, onDragLeave, isDragOver } = useDnDModule()
       class="flex-1 bg-black text-white"
     >
       <template #[`node-${AudioModuleType.ADSR}`]="{ id, type, data }">
-        <ADSRModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :attack="data.attack"
-          :decay="data.decay"
-          :sustain="data.sustain"
-          :release="data.release"
-        />
+        <ADSRModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.EnvelopeGenerator}`]="{ id, type, data }">
-        <EnvelopeGeneratorModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :attack="data.attack"
-          :decay="data.decay"
-          :sustain="data.sustain"
-          :release="data.release"
-          :apply-velocity="data.applyVelocity"
-        />
+        <EnvelopeGeneratorModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.AudioSource}`]="{ id, type, data }">
-        <AudioSourceModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :channel="data.channel"
-        />
+        <AudioSourceModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Amp}`]="{ id, type, data }">
-        <AmpModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :gain="data.gain"
-          :bass="data.bass"
-          :mid="data.mid"
-          :treble="data.treble"
-          :bright="data.bright"
-          :master="data.master"
-        />
+        <AmpModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.BitCrusher}`]="{ id, type, data }">
-        <BitCrusherModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :bits="data.bits"
-        />
+        <BitCrusherModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Cabinet}`]="{ id, type, data }">
-        <CabinetModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :impulse-response="data.impulseResponse"
-          :level="data.level"
-        />
+        <CabinetModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Decimator}`]="{ id, type, data }">
-        <DecimatorModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :reduction="data.reduction"
-          :stereo-shift="data.stereoShift"
-        />
+        <DecimatorModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.DelayLine}`]="{ id, type, data }">
-        <DelayLineModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :delay-time="data.delayTime"
-        />
+        <DelayLineModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Distortion}`]="{ id, type, data }">
-        <DistortionModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :input-gain="data.inputGain"
-          :wf="data.wf"
-          :wh="data.wh"
-          :uf="data.uf"
-          :uh="data.uh"
-          :bf="data.bf"
-          :output-gain="data.outputGain"
-          :dc-filter="data.dcFilter"
-        />
+        <DistortionModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Destination}`]="{ id, type, data }">
-        <DestinationModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :gain="data.gain"
-          :muted="data.muted"
-        />
+        <DestinationModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.DynamicsCompressor}`]="{ id, type, data }">
-        <DynamicsCompressorModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :threshold="data.threshold"
-          :knee="data.knee"
-          :ratio="data.ratio"
-          :attack="data.attack"
-          :release="data.release"
-        />
+        <DynamicsCompressorModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.EnvelopeTracker}`]="{ id, type, data }">
-        <EnvelopeTrackerModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :sensitivity="data.sensitivity"
-          :threshold="data.threshold"
-        />
+        <EnvelopeTrackerModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Gain}`]="{ id, type, data }">
-        <GainModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :gain="data.gain"
-          :gain-enabled="data.gainEnabled"
-        />
+        <GainModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.DeepFryer}`]="{ id, type, data }">
-        <DeepFryerModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :dry-wet-mix="data.dryWetMix"
-          :magnitude="data.magnitude"
-          :overlap="data.overlap"
-          :generations="data.generations"
-          :amp-bits="data.ampBits"
-          :phase-bits="data.phaseBits"
-          :sig-bits="data.sigBits"
-        />
+        <DeepFryerModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.DeepFryer2}`]="{ id, type, data }">
-        <DeepFryer2Module
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :dry-wet-mix="data.dryWetMix"
-          :kbps="data.kbps"
-          :hop-size="data.hopSize"
-        />
+        <DeepFryer2Module v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Graindr}`]="{ id, type, data }">
-        <GraindrModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :dry-wet-mix="data.dryWetMix"
-          :grain-size-ms="data.grainSizeMs"
-          :pitch-shift="data.pitchShift"
-          :fine-tune="data.fineTune"
-          :texture="data.texture"
-          :stretch="data.stretch"
-          :shimmer="data.shimmer"
-          :feedback="data.feedback"
-          :hi-cut="data.hiCut"
-          :playback-direction="data.playbackDirection"
-          :tone-type="data.toneType"
-        />
+        <GraindrModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.LFO}`]="{ id, type, data }">
-        <LFOModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :frequency="data.frequency"
-          :phase="data.phase"
-          :polarity="data.polarity"
-          :waveform="data.waveform"
-        />
+        <LFOModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.MidiInput}`]="{ id, type, data }">
-        <MidiInputModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :channel="data.channel"
-          :device-id="data.deviceId"
-          :priority="data.priority"
-          :outputs="data.outputs"
-          :pitch-bend-range="data.pitchBendRange"
-        />
+        <MidiInputModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.MultiFilter}`]="{ id, type, data }">
-        <MultiFilterModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :cutoff="data.cutoff"
-          :q="data.q"
-        />
+        <MultiFilterModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Phaser}`]="{ id, type, data }">
-        <PhaserModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :depth="data.depth"
-          :intensity="data.intensity"
-          :stages="data.stages"
-          :modulation-mapping="data.modulationMapping"
-        />
+        <PhaserModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Multiplier}`]="{ id, type, data }">
-        <MultiplierModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-        />
+        <MultiplierModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Noise}`]="{ id, type, data }">
-        <NoiseModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :noise-type="data.noiseType"
-        />
+        <NoiseModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Oscillator}`]="{ id, type, data }">
-        <OscillatorModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :frequency="data.frequency"
-          :detune="data.detune"
-          :waveform="data.waveform"
-          :frequency-enabled="data.frequencyEnabled"
-        />
+        <OscillatorModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.FMOscillator}`]="{ id, type, data }">
-        <FMOscillatorModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :frequency="data.frequency"
-          :pitch-shift="data.pitchShift"
-        />
+        <FMOscillatorModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.FMVoice}`]="{ id, type, data }">
-        <FMVoiceModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :algorithm="data.algorithm"
-          :op1-pitch-shift="data.op1PitchShift"
-          :op2-pitch-shift="data.op2PitchShift"
-          :op3-pitch-shift="data.op3PitchShift"
-          :op4-pitch-shift="data.op4PitchShift"
-          :op5-pitch-shift="data.op5PitchShift"
-          :op6-pitch-shift="data.op6PitchShift"
-          :op1-fine-tune="data.op1FineTune"
-          :op2-fine-tune="data.op2FineTune"
-          :op3-fine-tune="data.op3FineTune"
-          :op4-fine-tune="data.op4FineTune"
-          :op5-fine-tune="data.op5FineTune"
-          :op6-fine-tune="data.op6FineTune"
-          :op1-level="data.op1Level"
-          :op2-level="data.op2Level"
-          :op3-level="data.op3Level"
-          :op4-level="data.op4Level"
-          :op5-level="data.op5Level"
-          :op6-level="data.op6Level"
-          :op1-attack="data.op1Attack"
-          :op2-attack="data.op2Attack"
-          :op3-attack="data.op3Attack"
-          :op4-attack="data.op4Attack"
-          :op5-attack="data.op5Attack"
-          :op6-attack="data.op6Attack"
-          :op1-decay="data.op1Decay"
-          :op2-decay="data.op2Decay"
-          :op3-decay="data.op3Decay"
-          :op4-decay="data.op4Decay"
-          :op5-decay="data.op5Decay"
-          :op6-decay="data.op6Decay"
-          :op1-sustain="data.op1Sustain"
-          :op2-sustain="data.op2Sustain"
-          :op3-sustain="data.op3Sustain"
-          :op4-sustain="data.op4Sustain"
-          :op5-sustain="data.op5Sustain"
-          :op6-sustain="data.op6Sustain"
-          :op1-release="data.op1Release"
-          :op2-release="data.op2Release"
-          :op3-release="data.op3Release"
-          :op4-release="data.op4Release"
-          :op5-release="data.op5Release"
-          :op6-release="data.op6Release"
-        />
+        <FMVoiceModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Oscilloscope}`]="{ id, type, data }">
-        <OscilloscopeModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-        />
+        <OscilloscopeModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.SpectrumAnalyzer}`]="{ id, type, data }">
-        <SpectrumAnalyzerModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :fft-size="data.fftSize"
-        />
+        <SpectrumAnalyzerModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.PitchTracker}`]="{ id, type, data }">
-        <PitchTrackerModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :harmonic-threshold="data.harmonicThreshold"
-        />
+        <PitchTrackerModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Sequencer}`]="{ id, type, data }">
-        <SequencerModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :gate-threshold="data.gateThreshold"
-          :num-steps="data.numSteps"
-          :values="data.values"
-        />
+        <SequencerModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Value}`]="{ id, type, data }">
-        <ValueModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :offset="data.offset"
-        />
+        <ValueModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.KaossPad}`]="{ id, type, data }">
-        <KaossPadModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-        />
+        <KaossPadModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Keyboard}`]="{ id, type, data }">
-        <KeyboardModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :octave-shift="data.octaveShift"
-        />
+        <KeyboardModule v-bind="{ ...data, id, type }" />
       </template>
       <template #[`node-${AudioModuleType.Waveshaper}`]="{ id, type, data }">
-        <WaveshaperModule
-          :id="id"
-          :type="type"
-          :title="data.title"
-          :modifier="data.modifier"
-          :waveshaper="data.waveshaper"
-        />
+        <WaveshaperModule v-bind="{ ...data, id, type }" />
       </template>
       <Background :class="{ 'bg-slate-900': isDragOver }" />
       <Controls position="bottom-right" />

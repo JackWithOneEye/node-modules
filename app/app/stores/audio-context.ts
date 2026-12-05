@@ -230,8 +230,8 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
 })
 
 export interface SourceInterfaces {
-  connect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, tagetIndex: number) => void
-  disconnect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, tagetIndex: number) => void
+  connect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, targetIndex: number) => void
+  disconnect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, targetIndex: number) => void
 }
 
 export type Target = { type: 'audioNode', node: AudioNode | AudioWorkletNode, inputIndex: number } | { type: 'param', param: AudioParam }
@@ -246,10 +246,7 @@ export type ModuleRegistration = {
     id: string
     type: string
   }
-  sourceInterfaces?: {
-    connect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, tagetIndex: number) => void
-    disconnect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, tagetIndex: number) => void
-  }
+  sourceInterfaces?: SourceInterfaces
   getTarget?: GetTarget
   onResume?: () => void
   onSuspend?: () => void

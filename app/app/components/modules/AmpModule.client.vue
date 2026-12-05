@@ -77,9 +77,7 @@ registerModule(props.id, {
     treble: { type: 'param', param: ampNode.treble },
     master: { type: 'param', param: ampNode.master },
   },
-  onSuspend: () => {
-    ampNode.reset()
-  },
+  onSuspend: () => ampNode.reset(),
 })
 
 onUnmounted(() => {

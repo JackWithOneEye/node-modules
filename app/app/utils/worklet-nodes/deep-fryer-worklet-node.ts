@@ -11,13 +11,13 @@ type DeepFryerParamOptions = {
 }
 
 class DeepFryerWorkletNodeBase extends AudioWorkletNode {
-  readonly dryWetMix: AudioParam
-  readonly magnitude: AudioParam
-  readonly overlap: AudioParam
-  readonly generations: AudioParam
-  readonly ampBits: AudioParam
-  readonly phaseBits: AudioParam
-  readonly sigBits: AudioParam
+  readonly dryWetMix = this.parameters.get('dryWetMix')!
+  readonly magnitude = this.parameters.get('magnitude')!
+  readonly overlap = this.parameters.get('overlap')!
+  readonly generations = this.parameters.get('generations')!
+  readonly ampBits = this.parameters.get('ampBits')!
+  readonly phaseBits = this.parameters.get('phaseBits')!
+  readonly sigBits = this.parameters.get('sigBits')!
 
   constructor(context: AudioContext, options?: Partial<DeepFryerParamOptions>) {
     super(context, 'deep-fryer', {
@@ -26,14 +26,6 @@ class DeepFryerWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.dryWetMix = this.parameters.get('dryWetMix')!
-    this.magnitude = this.parameters.get('magnitude')!
-    this.overlap = this.parameters.get('overlap')!
-    this.generations = this.parameters.get('generations')!
-    this.ampBits = this.parameters.get('ampBits')!
-    this.phaseBits = this.parameters.get('phaseBits')!
-    this.sigBits = this.parameters.get('sigBits')!
   }
 }
 export const DeepFryerWorkletNode = Destroyable(Resettable(DeepFryerWorkletNodeBase))

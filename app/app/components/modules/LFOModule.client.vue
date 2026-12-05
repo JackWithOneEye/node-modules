@@ -57,9 +57,7 @@ registerModule(props.id, {
   getTarget: {
     phase: { type: 'param', param: lfoNode.phase },
   },
-  onSuspend: () => {
-    lfoNode.reset()
-  },
+  onSuspend: () => lfoNode.reset(),
 })
 
 onUnmounted(() => {

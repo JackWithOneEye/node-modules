@@ -55,9 +55,7 @@ registerModule(props.id, {
     depth: { type: 'param', param: phaserNode.depth },
     intensity: { type: 'param', param: phaserNode.intensity },
   },
-  onSuspend: () => {
-    phaserNode.reset()
-  },
+  onSuspend: () => phaserNode.reset(),
 })
 
 onUnmounted(() => {

@@ -26,17 +26,17 @@ type ParamOptions = {
 }
 
 class GraindrWorkletNodeBase extends AudioWorkletNode {
-  readonly dryWetMix: AudioParam
-  readonly grainSizeMs: AudioParam
-  readonly pitchShift: AudioParam
-  readonly fineTune: AudioParam
-  readonly texture: AudioParam
-  readonly stretch: AudioParam
-  readonly shimmer: AudioParam
-  readonly feedback: AudioParam
-  readonly hiCut: AudioParam
-  readonly playbackDirection: AudioParam
-  readonly toneType: AudioParam
+  readonly dryWetMix = this.parameters.get('dryWetMix')!
+  readonly grainSizeMs = this.parameters.get('grainSizeMs')!
+  readonly pitchShift = this.parameters.get('pitchShift')!
+  readonly fineTune = this.parameters.get('fineTune')!
+  readonly texture = this.parameters.get('texture')!
+  readonly stretch = this.parameters.get('stretch')!
+  readonly shimmer = this.parameters.get('shimmer')!
+  readonly feedback = this.parameters.get('feedback')!
+  readonly hiCut = this.parameters.get('hiCut')!
+  readonly playbackDirection = this.parameters.get('playbackDirection')!
+  readonly toneType = this.parameters.get('toneType')!
 
   constructor(context: AudioContext, options?: Partial<ParamOptions>) {
     super(context, 'graindr', {
@@ -45,18 +45,6 @@ class GraindrWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.dryWetMix = this.parameters.get('dryWetMix')!
-    this.grainSizeMs = this.parameters.get('grainSizeMs')!
-    this.pitchShift = this.parameters.get('pitchShift')!
-    this.fineTune = this.parameters.get('fineTune')!
-    this.texture = this.parameters.get('texture')!
-    this.stretch = this.parameters.get('stretch')!
-    this.shimmer = this.parameters.get('shimmer')!
-    this.feedback = this.parameters.get('feedback')!
-    this.hiCut = this.parameters.get('hiCut')!
-    this.playbackDirection = this.parameters.get('playbackDirection')!
-    this.toneType = this.parameters.get('toneType')!
   }
 }
 export const GraindrWorkletNode = Destroyable(Resettable(GraindrWorkletNodeBase))

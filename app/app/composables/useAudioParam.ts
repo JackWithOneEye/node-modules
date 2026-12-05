@@ -22,7 +22,6 @@ export const useAudioParam = (name: string, defaultValue: number, setAudioParam:
 
   watch(actualParam, (curr, prev) => {
     if (curr !== prev) {
-      // const actualParamValue = converter.toActual(curr)
       setAudioParam(curr)
       updateNodeData(id, { [name]: curr })
     }

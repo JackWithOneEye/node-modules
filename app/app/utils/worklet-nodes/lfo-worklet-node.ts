@@ -22,10 +22,10 @@ type ParamOptions = {
 }
 
 class LFOOwrkletNodeBase extends AudioWorkletNode {
-  readonly frequency: AudioParam
-  readonly phase: AudioParam
-  readonly polarity: AudioParam
-  readonly waveform: AudioParam
+  readonly frequency = this.parameters.get('frequency')!
+  readonly phase = this.parameters.get('phase')!
+  readonly polarity = this.parameters.get('polarity')!
+  readonly waveform = this.parameters.get('waveform')!
 
   constructor(context: AudioContext, options?: Partial<ParamOptions>) {
     super(context, 'lfo', {
@@ -34,11 +34,6 @@ class LFOOwrkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [1],
       parameterData: options,
     })
-
-    this.frequency = this.parameters.get('frequency')!
-    this.phase = this.parameters.get('phase')!
-    this.polarity = this.parameters.get('polarity')!
-    this.waveform = this.parameters.get('waveform')!
   }
 }
 export const LFOWorkletNode = Destroyable(Resettable(LFOOwrkletNodeBase))

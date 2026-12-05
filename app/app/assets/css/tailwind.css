@@ -107,11 +107,3 @@
 .vue-flow__minimap-mask {
   @apply fill-black/50
 }
-/*
-.dark .vue-flow__edge-textbg {
-  fill: #292524
-}
-
-.dark .vue-flow__edge-text {
-  fill: #fffffb
-} */

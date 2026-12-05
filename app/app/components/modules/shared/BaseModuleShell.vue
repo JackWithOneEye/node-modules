@@ -79,9 +79,6 @@ function onEditingDone() {
         :name="moduleIcon"
         class="text-xs opacity-80 shrink-0"
       />
-      <!-- <span class="shrink-0 text-[11px] uppercase tracking-wide text-white/50 bg-white/5 px-1.5 py-0.5 rounded">{{ -->
-      <!--   moduleLabel }}</span> -->
-      <!-- <span class="shrink-0 text-white/30">/</span> -->
       <InlineEditableTitle
         :model-value="title || moduleLabel"
         :node-id="id"

@@ -1,12 +1,6 @@
 <script lang="ts" setup>
 import type { NoteMessageEvent, MessageEvent } from 'webmidi'
 
-// const NotePriority = {
-//   Newest: 0,
-//   Oldest: 1,
-//   Highest: 2,
-//   Lowest: 3,
-// } as const
 type NotePriority = 0 | 1 | 2 | 3
 
 export type MidiInputModuleProps = {
@@ -15,7 +9,7 @@ export type MidiInputModuleProps = {
   title?: string
   channel?: number // not yet used!
   deviceId?: string
-  priority?: NotePriority// (typeof NotePriority)[keyof typeof NotePriority]
+  priority?: NotePriority
   outputs?: number
   pitchBendRange?: number // semitones, range 1-24
 }

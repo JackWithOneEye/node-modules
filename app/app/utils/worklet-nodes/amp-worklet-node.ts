@@ -10,12 +10,12 @@ type AmpParamOptions = {
 }
 
 class AmpWorkletNodeBase extends AudioWorkletNode {
-  readonly gain: AudioParam
-  readonly bass: AudioParam
-  readonly mid: AudioParam
-  readonly treble: AudioParam
-  readonly bright: AudioParam
-  readonly master: AudioParam
+  readonly gain = this.parameters.get('gain')!
+  readonly bass = this.parameters.get('bass')!
+  readonly mid = this.parameters.get('mid')!
+  readonly treble = this.parameters.get('treble')!
+  readonly bright = this.parameters.get('bright')!
+  readonly master = this.parameters.get('master')!
 
   constructor(context: AudioContext, options?: Partial<AmpParamOptions>) {
     super(context, 'amp', {
@@ -24,13 +24,6 @@ class AmpWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.gain = this.parameters.get('gain')!
-    this.bass = this.parameters.get('bass')!
-    this.mid = this.parameters.get('mid')!
-    this.treble = this.parameters.get('treble')!
-    this.bright = this.parameters.get('bright')!
-    this.master = this.parameters.get('master')!
   }
 }
 export const AmpWorkletNode = Destroyable(Resettable(AmpWorkletNodeBase))

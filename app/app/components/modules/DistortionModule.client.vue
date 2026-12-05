@@ -89,9 +89,7 @@ registerModule(props.id, {
     bf: { type: 'param', param: distortionNode.bf },
     outputGain: { type: 'param', param: distortionNode.outputGain },
   },
-  onSuspend: () => {
-    distortionNode.reset()
-  },
+  onSuspend: () => distortionNode.reset(),
 })
 
 onUnmounted(() => {

@@ -36,9 +36,7 @@ registerModule(props.id, {
       noiseGeneratorNode.disconnect(target, 0, targetIndex)
     },
   },
-  onSuspend: () => {
-    noiseGeneratorNode.reset()
-  },
+  onSuspend: () => noiseGeneratorNode.reset(),
 })
 
 onUnmounted(() => {

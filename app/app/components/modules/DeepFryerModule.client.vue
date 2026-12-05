@@ -65,9 +65,7 @@ registerModule(id, {
     phaseBits: { type: 'param', param: deepFryerNode.phaseBits },
     sigBits: { type: 'param', param: deepFryerNode.sigBits },
   },
-  onSuspend: () => {
-    deepFryerNode.reset()
-  },
+  onSuspend: () => deepFryerNode.reset(),
 })
 
 onUnmounted(() => {

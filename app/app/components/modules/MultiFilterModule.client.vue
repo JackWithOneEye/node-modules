@@ -52,9 +52,7 @@ store.registerModule(props.id, {
     cutoff: { type: 'param', param: multiFilterNode.cutoff },
     q: { type: 'param', param: multiFilterNode.q },
   },
-  onSuspend: () => {
-    multiFilterNode.reset()
-  },
+  onSuspend: () => multiFilterNode.reset(),
 })
 
 onUnmounted(() => {
@@ -72,9 +70,7 @@ onUnmounted(() => {
     <div class="flex">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'input', label: 'in', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'input', label: 'in', signal: 'audio' }]"
       />
       <div class="flex gap-1">
         <WithHandle

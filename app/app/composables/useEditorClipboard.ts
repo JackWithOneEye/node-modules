@@ -254,7 +254,6 @@ export function useEditorClipboard() {
   }
 
   return {
-    hasBuffer: computed(() => !!buffer.value),
     copy,
     paste,
     duplicate,

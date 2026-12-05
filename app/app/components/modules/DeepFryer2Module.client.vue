@@ -50,9 +50,7 @@ registerModule(id, {
     dryWetMix: { type: 'param', param: deepFryer2Node.dryWetMix },
     kbps: { type: 'param', param: deepFryer2Node.kbps },
   },
-  onSuspend: () => {
-    deepFryer2Node.reset()
-  },
+  onSuspend: () => deepFryer2Node.reset(),
 })
 
 onUnmounted(() => {

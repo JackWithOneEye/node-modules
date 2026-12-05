@@ -87,9 +87,7 @@ registerModule(id, {
     feedback: { type: 'param', param: graindrNode.feedback },
     hiCut: { type: 'param', param: graindrNode.hiCut },
   },
-  onSuspend: () => {
-    graindrNode.reset()
-  },
+  onSuspend: () => graindrNode.reset(),
 })
 
 onUnmounted(() => {
@@ -107,9 +105,7 @@ onUnmounted(() => {
     <div class="flex gap-2">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'input', label: 'in', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'input', label: 'in', signal: 'audio' }]"
       />
       <div class="flex">
         <WithHandle

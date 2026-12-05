@@ -214,9 +214,7 @@ registerModule(id, {
     trigger: { type: 'audioNode', node: fmVoiceNode, inputIndex: 1 },
     retrigger: { type: 'audioNode', node: fmVoiceNode, inputIndex: 2 },
   },
-  onSuspend: () => {
-    fmVoiceNode.reset()
-  },
+  onSuspend: () => fmVoiceNode.reset(),
 })
 
 onUnmounted(() => {

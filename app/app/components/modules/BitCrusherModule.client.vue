@@ -48,9 +48,7 @@ registerModule(props.id, {
     input: { type: 'audioNode', node: bitCrusherNode, inputIndex: 0 },
     bits: { type: 'param', param: bitCrusherNode.bits },
   },
-  onSuspend: () => {
-    bitCrusherNode.reset()
-  },
+  onSuspend: () => bitCrusherNode.reset(),
 })
 
 onUnmounted(() => {
@@ -68,9 +66,7 @@ onUnmounted(() => {
     <div class="flex">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'input', label: 'in', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'input', label: 'in', signal: 'audio' }]"
       />
       <WithHandle
         handle-id="bits"

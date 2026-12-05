@@ -13,11 +13,11 @@ type PhaserParamOptions = {
 }
 
 class PhaserWorkletNodeBase extends AudioWorkletNode {
-  readonly modulation: AudioParam
-  readonly depth: AudioParam
-  readonly intensity: AudioParam
-  readonly stages: AudioParam
-  readonly modulationMapping: AudioParam
+  readonly modulation = this.parameters.get('modulation')!
+  readonly depth = this.parameters.get('depth')!
+  readonly intensity = this.parameters.get('intensity')!
+  readonly stages = this.parameters.get('stages')!
+  readonly modulationMapping = this.parameters.get('modulationMapping')!
 
   constructor(context: AudioContext, options?: Partial<PhaserParamOptions>) {
     super(context, 'phaser', {
@@ -26,12 +26,6 @@ class PhaserWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.modulation = this.parameters.get('modulation')!
-    this.depth = this.parameters.get('depth')!
-    this.intensity = this.parameters.get('intensity')!
-    this.stages = this.parameters.get('stages')!
-    this.modulationMapping = this.parameters.get('modulationMapping')!
   }
 }
 export const PhaserWorkletNode = Destroyable(Resettable(PhaserWorkletNodeBase))

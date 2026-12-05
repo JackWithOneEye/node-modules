@@ -51,9 +51,7 @@ registerModule(props.id, {
     sensitivity: { type: 'param', param: envelopeTrackerNode.sensitivity },
     threshold: { type: 'param', param: envelopeTrackerNode.threshold },
   },
-  onSuspend: () => {
-    envelopeTrackerNode.reset()
-  },
+  onSuspend: () => envelopeTrackerNode.reset(),
 })
 
 onUnmounted(() => {

@@ -12,14 +12,14 @@ type DistortionParamOptions = {
 }
 
 class DistortionWorkletNodeBase extends AudioWorkletNode {
-  readonly inputGain: AudioParam
-  readonly wf: AudioParam
-  readonly wh: AudioParam
-  readonly uf: AudioParam
-  readonly uh: AudioParam
-  readonly bf: AudioParam
-  readonly outputGain: AudioParam
-  readonly dcFilter: AudioParam
+  readonly inputGain = this.parameters.get('inputGain')!
+  readonly wf = this.parameters.get('wf')!
+  readonly wh = this.parameters.get('wh')!
+  readonly uf = this.parameters.get('uf')!
+  readonly uh = this.parameters.get('uh')!
+  readonly bf = this.parameters.get('bf')!
+  readonly outputGain = this.parameters.get('outputGain')!
+  readonly dcFilter = this.parameters.get('dcFilter')!
 
   constructor(context: AudioContext, options?: Partial<DistortionParamOptions>) {
     super(context, 'distortion', {
@@ -28,15 +28,6 @@ class DistortionWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.inputGain = this.parameters.get('inputGain')!
-    this.wf = this.parameters.get('wf')!
-    this.wh = this.parameters.get('wh')!
-    this.uf = this.parameters.get('uf')!
-    this.uh = this.parameters.get('uh')!
-    this.bf = this.parameters.get('bf')!
-    this.outputGain = this.parameters.get('outputGain')!
-    this.dcFilter = this.parameters.get('dcFilter')!
   }
 }
 export const DistortionWorkletNode = Destroyable(Resettable(DistortionWorkletNodeBase))

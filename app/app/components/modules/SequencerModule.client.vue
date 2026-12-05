@@ -31,7 +31,6 @@ const sequencerNode = new SequencerWorkletNode(
     currentStep.value = step
   },
 )
-const [_gateThreshold] = useAudioParam('gateThreshold', props.gateThreshold, value => setParamValue(sequencerNode.gateThreshold, value))
 const [numSteps] = useAudioParam('numSteps', props.numSteps, value => setParamValue(sequencerNode.numSteps, value))
 const values = reactive(props.values)
 

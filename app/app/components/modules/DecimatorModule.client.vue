@@ -60,9 +60,7 @@ registerModule(props.id, {
     reduction: { type: 'param', param: decimatorNode.reduction },
     stereoShift: { type: 'param', param: decimatorNode.stereoShift },
   },
-  onSuspend: () => {
-    decimatorNode.reset()
-  },
+  onSuspend: () => decimatorNode.reset(),
 })
 
 onUnmounted(() => {
@@ -80,9 +78,7 @@ onUnmounted(() => {
     <div class="flex">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'input', label: 'in', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'input', label: 'in', signal: 'audio' }]"
       />
       <div class="nodrag flex gap-2">
         <WithHandle

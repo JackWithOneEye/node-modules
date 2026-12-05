@@ -1,10 +1,10 @@
 import { Destroyable, Resettable } from './mixins'
 
 class ADSRWorkletNodeBase extends AudioWorkletNode {
-  readonly attack: AudioParam
-  readonly decay: AudioParam
-  readonly sustain: AudioParam
-  readonly release: AudioParam
+  readonly attack = this.parameters.get('attack')!
+  readonly decay = this.parameters.get('decay')!
+  readonly sustain = this.parameters.get('sustain')!
+  readonly release = this.parameters.get('release')!
 
   constructor(context: AudioContext, options?: Partial<{ attack: number, decay: number, sustain: number, release: number }>) {
     super(context, 'adsr', {
@@ -13,11 +13,6 @@ class ADSRWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [1],
       parameterData: options,
     })
-
-    this.attack = this.parameters.get('attack')!
-    this.decay = this.parameters.get('decay')!
-    this.sustain = this.parameters.get('sustain')!
-    this.release = this.parameters.get('release')!
   }
 }
 export const ADSRWorkletNode = Destroyable(Resettable(ADSRWorkletNodeBase))

@@ -1,24 +1,9 @@
-// declare global {
-//   export type BaseModuleProps = {
-//     id: string
-//     type: string
-//     title: string
-//   }
-// }
-
 /**
  * Logical signal type for a module port. Used as a styling hook for
  * signal-colored handles and forwarded through
  * `BaseModuleShell` → `ModulePortRow` → `ModuleHandle`.
  */
-export const SignalType = {
-  Audio: 'audio',
-  Cv: 'cv',
-  Gate: 'gate',
-  Trigger: 'trigger',
-  Midi: 'midi',
-} as const
-export type SignalType = typeof SignalType[keyof typeof SignalType]
+export type SignalType = 'audio' | 'cv' | 'gate' | 'trigger' | 'midi'
 
 /** Shared shape for a module input/output port descriptor. */
 export type ModulePort = {
@@ -114,51 +99,19 @@ export const moduleOptions = [
     {
       label: 'I/O',
       items: [
-        {
-          type: AudioModuleType.AudioSource,
-          icon: 'ph:microphone',
-          label: 'Audio Source',
-        },
-        {
-          type: AudioModuleType.Destination,
-          icon: 'ph:headphones',
-          label: 'Destination',
-        },
-        {
-          type: AudioModuleType.MidiInput,
-          icon: 'ph:keyboard',
-          label: 'MIDI Input',
-        },
-        {
-          type: AudioModuleType.Keyboard,
-          icon: 'ph:keyboard',
-          label: 'Keyboard',
-        },
+        { type: AudioModuleType.AudioSource, icon: 'ph:microphone', label: 'Audio Source' },
+        { type: AudioModuleType.Destination, icon: 'ph:headphones', label: 'Destination' },
+        { type: AudioModuleType.MidiInput, icon: 'ph:keyboard', label: 'MIDI Input' },
+        { type: AudioModuleType.Keyboard, icon: 'ph:keyboard', label: 'Keyboard' },
       ],
     },
     {
       label: 'Generator',
       items: [
-        {
-          type: AudioModuleType.FMOscillator,
-          icon: 'ph:arrows-left-right',
-          label: 'FM Oscillator',
-        },
-        {
-          type: AudioModuleType.LFO,
-          icon: 'ph:clock',
-          label: 'LFO',
-        },
-        {
-          type: AudioModuleType.Noise,
-          icon: 'ph:lightning',
-          label: 'Noise',
-        },
-        {
-          type: AudioModuleType.Oscillator,
-          icon: 'ph:wave-sine',
-          label: 'Oscillator',
-        },
+        { type: AudioModuleType.FMOscillator, icon: 'ph:arrows-left-right', label: 'FM Oscillator' },
+        { type: AudioModuleType.LFO, icon: 'ph:clock', label: 'LFO' },
+        { type: AudioModuleType.Noise, icon: 'ph:lightning', label: 'Noise' },
+        { type: AudioModuleType.Oscillator, icon: 'ph:wave-sine', label: 'Oscillator' },
       ],
     },
   ],
@@ -166,76 +119,24 @@ export const moduleOptions = [
     {
       label: 'Voice',
       items: [
-        {
-          type: AudioModuleType.FMVoice,
-          icon: 'ph:squares-four',
-          label: 'FM Voice',
-        },
-        {
-          type: AudioModuleType.Gain,
-          icon: 'ph:gauge',
-          label: 'Gain',
-        },
+        { type: AudioModuleType.FMVoice, icon: 'ph:squares-four', label: 'FM Voice' },
+        { type: AudioModuleType.Gain, icon: 'ph:gauge', label: 'Gain' },
       ],
     },
     {
       label: 'Effect',
       items: [
-        {
-          type: AudioModuleType.Amp,
-          icon: 'ph:speaker-hifi',
-          label: 'Amp',
-        },
-        {
-          type: AudioModuleType.BitCrusher,
-          icon: 'ph:eraser',
-          label: 'Bit Crusher',
-        },
-        {
-          type: AudioModuleType.Cabinet,
-          icon: 'ph:speaker-simple-high',
-          label: 'Cabinet',
-        },
-        {
-          type: AudioModuleType.Decimator,
-          icon: 'ph:funnel-x',
-          label: 'Decimator',
-        },
-        {
-          type: AudioModuleType.DelayLine,
-          icon: 'ph:clock-counter-clockwise',
-          label: 'Delay Line',
-        },
-        {
-          type: AudioModuleType.Distortion,
-          icon: 'ph:fire',
-          label: 'Distortion',
-        },
-        {
-          type: AudioModuleType.DynamicsCompressor,
-          icon: 'ph:arrows-in-line-vertical',
-          label: 'Dynamics Compressor',
-        },
-        {
-          type: AudioModuleType.Graindr,
-          icon: 'ph:package',
-          label: 'Graindr',
-        },
-        {
-          type: AudioModuleType.MultiFilter,
-          icon: 'ph:funnel',
-          label: 'Multi Filter',
-        },
-        {
-          type: AudioModuleType.Phaser,
-          icon: 'ph:arrows-clockwise',
-          label: 'Phaser',
-        },
-        {
-          type: AudioModuleType.Waveshaper,
-          icon: 'ph:hammer',
-          label: 'Waveshaper',
-        },
+        { type: AudioModuleType.Amp, icon: 'ph:speaker-hifi', label: 'Amp' },
+        { type: AudioModuleType.BitCrusher, icon: 'ph:eraser', label: 'Bit Crusher' },
+        { type: AudioModuleType.Cabinet, icon: 'ph:speaker-simple-high', label: 'Cabinet' },
+        { type: AudioModuleType.Decimator, icon: 'ph:funnel-x', label: 'Decimator' },
+        { type: AudioModuleType.DelayLine, icon: 'ph:clock-counter-clockwise', label: 'Delay Line' },
+        { type: AudioModuleType.Distortion, icon: 'ph:fire', label: 'Distortion' },
+        { type: AudioModuleType.DynamicsCompressor, icon: 'ph:arrows-in-line-vertical', label: 'Dynamics Compressor' },
+        { type: AudioModuleType.Graindr, icon: 'ph:package', label: 'Graindr' },
+        { type: AudioModuleType.MultiFilter, icon: 'ph:funnel', label: 'Multi Filter' },
+        { type: AudioModuleType.Phaser, icon: 'ph:arrows-clockwise', label: 'Phaser' },
+        { type: AudioModuleType.Waveshaper, icon: 'ph:hammer', label: 'Waveshaper' },
       ],
     },
   ],
@@ -243,76 +144,28 @@ export const moduleOptions = [
     {
       label: 'Control',
       items: [
-        {
-          type: AudioModuleType.ADSR,
-          icon: 'ph:sliders-horizontal',
-          label: 'ADSR',
-        },
-        {
-          type: AudioModuleType.EnvelopeGenerator,
-          icon: 'ph:sliders-horizontal',
-          label: 'Envelope Generator',
-        },
-        {
-          type: AudioModuleType.EnvelopeTracker,
-          icon: 'ph:chart-line-up',
-          label: 'Envelope Tracker',
-        },
-        {
-          type: AudioModuleType.KaossPad,
-          icon: 'ph:arrows-out-cardinal',
-          label: 'Kaoss Pad',
-        },
-        {
-          type: AudioModuleType.Multiplier,
-          icon: 'ph:x',
-          label: 'Multiplier',
-        },
-        {
-          type: AudioModuleType.PitchTracker,
-          icon: 'ph:magnifying-glass',
-          label: 'Pitch Tracker',
-        },
-        {
-          type: AudioModuleType.Sequencer,
-          icon: 'ph:skip-forward',
-          label: 'Sequencer',
-        },
-        {
-          type: AudioModuleType.Value,
-          icon: 'ph:calculator',
-          label: 'Value',
-        },
+        { type: AudioModuleType.ADSR, icon: 'ph:sliders-horizontal', label: 'ADSR' },
+        { type: AudioModuleType.EnvelopeGenerator, icon: 'ph:sliders-horizontal', label: 'Envelope Generator' },
+        { type: AudioModuleType.EnvelopeTracker, icon: 'ph:chart-line-up', label: 'Envelope Tracker' },
+        { type: AudioModuleType.KaossPad, icon: 'ph:arrows-out-cardinal', label: 'Kaoss Pad' },
+        { type: AudioModuleType.Multiplier, icon: 'ph:x', label: 'Multiplier' },
+        { type: AudioModuleType.PitchTracker, icon: 'ph:magnifying-glass', label: 'Pitch Tracker' },
+        { type: AudioModuleType.Sequencer, icon: 'ph:skip-forward', label: 'Sequencer' },
+        { type: AudioModuleType.Value, icon: 'ph:calculator', label: 'Value' },
       ],
     },
     {
       label: 'Visual',
       items: [
-        {
-          type: AudioModuleType.Oscilloscope,
-          icon: 'ph:desktop',
-          label: 'Oscilloscope',
-        },
-        {
-          type: AudioModuleType.SpectrumAnalyzer,
-          icon: 'ph:chart-bar',
-          label: 'Spectrum Analyzer',
-        },
+        { type: AudioModuleType.Oscilloscope, icon: 'ph:desktop', label: 'Oscilloscope' },
+        { type: AudioModuleType.SpectrumAnalyzer, icon: 'ph:chart-bar', label: 'Spectrum Analyzer' },
       ],
     },
     {
       label: 'Experimental',
       items: [
-        {
-          type: AudioModuleType.DeepFryer,
-          icon: 'ph:flask',
-          label: 'Deep Fryer',
-        },
-        {
-          type: AudioModuleType.DeepFryer2,
-          icon: 'ph:flask',
-          label: 'Deep Fryer 2',
-        },
+        { type: AudioModuleType.DeepFryer, icon: 'ph:flask', label: 'Deep Fryer' },
+        { type: AudioModuleType.DeepFryer2, icon: 'ph:flask', label: 'Deep Fryer 2' },
       ],
     },
   ],

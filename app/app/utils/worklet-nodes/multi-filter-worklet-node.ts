@@ -1,8 +1,8 @@
 import { Destroyable, Resettable } from './mixins'
 
 class MultiFilterWorklerNodeBase extends AudioWorkletNode {
-  readonly cutoff: AudioParam
-  readonly q: AudioParam
+  readonly cutoff = this.parameters.get('cutoff')!
+  readonly q = this.parameters.get('q')!
 
   constructor(context: AudioContext, options?: Partial<{ cutoff: number, q: number }>) {
     super(context, 'multi-filter', {
@@ -11,9 +11,6 @@ class MultiFilterWorklerNodeBase extends AudioWorkletNode {
       outputChannelCount: [2, 2, 2, 2],
       parameterData: options,
     })
-
-    this.cutoff = this.parameters.get('cutoff')!
-    this.q = this.parameters.get('q')!
   }
 }
 export const MultiFilterWorkletNode = Destroyable(Resettable(MultiFilterWorklerNodeBase))

@@ -53,9 +53,7 @@ registerModule(props.id, {
     sustain: { type: 'param', param: adsrNode.sustain },
     release: { type: 'param', param: adsrNode.release },
   },
-  onSuspend: () => {
-    adsrNode.reset()
-  },
+  onSuspend: () => adsrNode.reset(),
 })
 
 onUnmounted(() => {

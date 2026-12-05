@@ -46,9 +46,7 @@ registerModule(props.id, {
     input: { type: 'audioNode', node: pitchTrackerNode, inputIndex: 0 },
     harmonicThreshold: { type: 'param', param: pitchTrackerNode.harmonicThreshold },
   },
-  onSuspend: () => {
-    pitchTrackerNode.reset()
-  },
+  onSuspend: () => pitchTrackerNode.reset(),
 })
 
 onUnmounted(() => {

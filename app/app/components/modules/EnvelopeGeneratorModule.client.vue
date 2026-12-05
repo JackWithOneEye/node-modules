@@ -72,9 +72,7 @@ registerModule(props.id, {
     release: { type: 'param', param: envelopeGeneratorNode.release },
     applyVelocity: { type: 'param', param: envelopeGeneratorNode.applyVelocity },
   },
-  onSuspend: () => {
-    envelopeGeneratorNode.reset()
-  },
+  onSuspend: () => envelopeGeneratorNode.reset(),
 })
 
 onUnmounted(() => {

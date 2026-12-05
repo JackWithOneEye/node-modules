@@ -98,9 +98,7 @@ onUnmounted(() => {
     <div class="flex">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'input', label: 'in', signal: 'audio' },
-        ]"
+        :ports="[{ id: 'input', label: 'in', signal: 'audio' }]"
       />
       <div class="nodrag flex gap-2">
         <WithHandle

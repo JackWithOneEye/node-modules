@@ -6,7 +6,7 @@ export const enum NoiseType {
 }
 
 class NoiseGeneratorWorkletNodeBase extends AudioWorkletNode {
-  readonly noiseType: AudioParam
+  readonly noiseType = this.parameters.get('noiseType')!
   constructor(context: AudioContext, options?: Partial<{ noiseType: NoiseType }>) {
     super(context, 'noise-generator', {
       numberOfInputs: 0,
@@ -14,8 +14,6 @@ class NoiseGeneratorWorkletNodeBase extends AudioWorkletNode {
       outputChannelCount: [2],
       parameterData: options,
     })
-
-    this.noiseType = this.parameters.get('noiseType')!
   }
 }
 export const NoiseGeneratorWorkletNode = Destroyable(Resettable(NoiseGeneratorWorkletNodeBase))

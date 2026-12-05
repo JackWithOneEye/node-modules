@@ -42,9 +42,7 @@ registerModule(id, {
     frequency: { type: 'param', param: fmOscillatorNode.frequency },
     phaseShift: { type: 'param', param: fmOscillatorNode.phaseShift },
   },
-  onSuspend: () => {
-    fmOscillatorNode.reset()
-  },
+  onSuspend: () => fmOscillatorNode.reset(),
 })
 
 onUnmounted(() => {
@@ -62,9 +60,7 @@ onUnmounted(() => {
     <div class="flex">
       <ModulePortRail
         position="left"
-        :ports="[
-          { id: 'phaseShift', label: 'phse', signal: 'cv' },
-        ]"
+        :ports="[{ id: 'phaseShift', label: 'phse', signal: 'cv' }]"
       />
       <div class="nodrag flex gap-1">
         <WithHandle
