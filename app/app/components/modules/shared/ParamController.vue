@@ -22,6 +22,8 @@ const props = withDefaults(defineProps<ParamControllerProps>(), {
 const emit = defineEmits<{ (e: 'onChange', value: number): void }>()
 
 const [paramRef] = useAudioParam(props.name, props.defaultValue, value => emit('onChange', value), linearConverter(props.scalingFactor))
+// show as many decimals as the step has, so e.g. a 0.01 step is not rounded to whole numbers
+const decimals = (String(props.step).split('.')[1] ?? '').length
 </script>
 
 <template>
@@ -34,7 +36,7 @@ const [paramRef] = useAudioParam(props.name, props.defaultValue, value => emit('
       :min="min"
       :max="max"
       :step="step"
-      :format-fn="(v) => v.toFixed() + unit"
+      :format-fn="(v) => v.toFixed(decimals) + unit"
     />
   </div>
 </template>

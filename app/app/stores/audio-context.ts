@@ -42,17 +42,25 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
   }
 
   function suspend() {
-    transition = (transition ?? Promise.resolve()).then(doSuspend).finally(() => {
-      transition = null
-    })
-    return transition
+    return enqueue(doSuspend)
   }
 
   function resume() {
-    transition = (transition ?? Promise.resolve()).then(doResume).finally(() => {
-      transition = null
+    return enqueue(doResume)
+  }
+
+  /** Runs `fn` after the transition in flight, even if that one failed. */
+  function enqueue(fn: () => Promise<void>) {
+    const t = (transition ?? Promise.resolve()).catch(() => {}).then(fn)
+    transition = t
+    // only the newest transition may clear the queue; an earlier one
+    // settling must not let the next call skip a transition still running
+    void t.catch(() => {}).finally(() => {
+      if (transition === t) {
+        transition = null
+      }
     })
-    return transition
+    return t
   }
 
   async function doSuspend() {

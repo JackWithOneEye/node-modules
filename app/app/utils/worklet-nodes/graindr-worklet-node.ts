@@ -20,7 +20,7 @@ type ParamOptions = {
   stretch: number
   shimmer: number
   feedback: number
-  hicut: number
+  hiCut: number
   playbackDirection: Direction
   toneType: ToneType
 }
