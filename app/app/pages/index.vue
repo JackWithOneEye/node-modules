@@ -79,7 +79,7 @@ function formatRelativeTime(iso: string): string {
           icon="ph:folder-open"
           variant="outline"
           color="neutral"
-          @click="showOpenDialog = true"
+          @click="() => { showOpenDialog = true }"
         />
       </div>
 
@@ -98,7 +98,7 @@ function formatRelativeTime(iso: string): string {
             variant="ghost"
             color="neutral"
             class="w-full justify-start px-3 py-2.5 h-auto"
-            @click="navigateTo(`/patches/${p.id}`)"
+            @click="() => { navigateTo(`/patches/${p.id}`) }"
           >
             <div class="flex items-center justify-between w-full">
               <span class="text-sm text-neutral-300 group-hover:text-white truncate mr-3">

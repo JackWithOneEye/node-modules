@@ -50,7 +50,7 @@ watch(visible, (v) => {
             variant="ghost"
             color="neutral"
             size="xs"
-            @click="visible = false"
+            @click="() => { visible = false }"
           />
           <!-- the icon slot is where the loading spinner goes, so saving does not widen the button -->
           <UButton

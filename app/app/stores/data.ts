@@ -42,7 +42,7 @@ export const useDataStore = defineStore('data', () => {
     const s = saveStatus.value
     return s.kind === 'dirty' || ((s.kind === 'saving' || s.kind === 'error') && s.dirty)
   })
-  const pendingImportData = ref<ImportData | null>(null)
+  const pendingImportData = shallowRef<ImportData | null>(null)
 
   function patchBody(name: string, obj: ImportData) {
     return { name, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport }

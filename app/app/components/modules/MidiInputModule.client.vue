@@ -265,6 +265,8 @@ watch(pitchbendFactor, (curr) => {
   store.setMultipleParamValues(...paramValues)
 })
 
+// USelect items must not carry the MIDI port's own `type` ("input"), which USelect reads as the item kind
+const midiInputItems = computed(() => midiStore.midiInputs.map(({ id, name }) => ({ id, name })))
 const currentInput = computed(() => midiStore.midiInputs.find(({ id }) => id === selectedMidiInput.value))
 function unbind(input: NonNullable<typeof currentInput.value>) {
   input.removeListener('noteon', onNoteOn)
@@ -324,7 +326,7 @@ else {
         </p>
         <USelect
           v-model="selectedMidiInput"
-          :items="midiStore.midiInputs"
+          :items="midiInputItems"
           label-key="name"
           value-key="id"
           placeholder="Input Device"

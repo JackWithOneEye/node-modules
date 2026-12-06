@@ -173,7 +173,7 @@ onBeforeUnmount(() => {
             size="xs"
             variant="ghost"
             :class="activeCategory === cat ? 'bg-white/20 text-white' : 'text-white/50 hover:text-white/70 hover:bg-white/5'"
-            @click="activeCategory = cat"
+            @click="() => { activeCategory = cat }"
           >
             {{ cat }}
           </UButton>

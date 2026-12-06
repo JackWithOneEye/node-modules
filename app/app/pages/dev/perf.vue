@@ -331,7 +331,7 @@ function clearResults() {
         color="error"
         label="Stop"
         :disabled="stopRequested"
-        @click="stopRequested = true"
+        @click="() => { stopRequested = true }"
       />
       <span
         class="text-sm font-mono text-white/60"
@@ -447,7 +447,7 @@ function clearResults() {
                 variant="ghost"
                 :icon="r.id === referenceId ? 'ph:push-pin-fill' : 'ph:push-pin'"
                 :aria-label="r.id === referenceId ? 'Unpin reference' : 'Pin as reference'"
-                @click="referenceId = r.id === referenceId ? undefined : r.id"
+                @click="() => { referenceId = r.id === referenceId ? undefined : r.id }"
               />
             </td>
           </tr>

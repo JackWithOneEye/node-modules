@@ -143,7 +143,7 @@ onUnmounted(() => {
             variant="outline"
             color="neutral"
             :disabled="octaveShift <= -2"
-            @click="octaveShift--"
+            @click="() => { octaveShift-- }"
           />
           <span class="text-xs text-white/70 w-8 text-center font-mono">{{ octaveLabel }}</span>
           <UButton
@@ -152,7 +152,7 @@ onUnmounted(() => {
             variant="outline"
             color="neutral"
             :disabled="octaveShift >= 2"
-            @click="octaveShift++"
+            @click="() => { octaveShift++ }"
           />
         </div>
         <div
