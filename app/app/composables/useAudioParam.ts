@@ -17,7 +17,7 @@ export const useAudioParam = (name: string, defaultValue: number, setAudioParam:
   const scaledParam = ref(converter.toScaled(defaultValue))
   const actualParam = computed(() => converter.toActual(scaledParam.value))
 
-  const { node: { id } } = useNode()
+  const { id } = useNode()
   const { updateNodeData } = useVueFlow()
 
   watch(actualParam, (curr, prev) => {

@@ -12,7 +12,7 @@
 - **Processor benchmarks (dev only)**: with `bun run dev` running, open `/dev/perf` (offline-render CPU cost per processor; scenarios live in `app/app/pages/dev/perf.vue`). `app/pages/dev/**` is excluded from production builds via `$production.ignore` in `nuxt.config.ts`
 
 ## Architecture
-- **app/**: Nuxt 4 Vue frontend — node-based modular audio editor using @vue-flow
+- **app/**: Nuxt 4 Vue frontend — node-based modular audio editor using Vue Flow 2 (`@xyflow/vue`)
 - **audio-processors/**: Rust WASM audio DSP (`wasm/src/`) + JS AudioWorklet wrappers (`processors/`), custom Go builder (`build/cmd/main.go`)
 - **app/server/api/**: Nuxt server routes — patch persistence (`patches/index.get/post.ts`, `patches/[id].get/post.ts`) and AudioWorklet script serving (`audio-processors-script.get.ts`)
 - **app/app/stores/**: Pinia stores (audio-context, data, midi, waveshapers, modulePreferences)

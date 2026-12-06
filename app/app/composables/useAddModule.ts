@@ -15,22 +15,24 @@ export function useAddModule() {
   const {
     addNodes,
     getNodes,
-    screenToFlowCoordinate,
+    getInternalNode,
+    screenToFlowPosition,
     onNodesInitialized,
     updateNode,
-    vueFlowRef,
-  } = useEditorFlow()
+  } = useVueFlow()
+  const store = useVueFlowStore()
 
   const { commit } = useEditorHistory()
 
   /** Nearest spot to `start` where a `width`×`height` module touches no other module. */
   function findFreePosition(nodeId: string, start: { x: number, y: number }, width: number, height: number) {
     const others = getNodes.value.filter(n => n.id !== nodeId)
+      .map(n => ({ ...n.position, ...size(n.id) }))
     const fits = ({ x, y }: { x: number, y: number }) => others.every(n =>
-      x + width + GAP_X <= n.position.x
-      || x >= n.position.x + n.dimensions.width + GAP_X
-      || y + height + GAP_Y <= n.position.y
-      || y >= n.position.y + n.dimensions.height + GAP_Y,
+      x + width + GAP_X <= n.x
+      || x >= n.x + n.width + GAP_X
+      || y + height + GAP_Y <= n.y
+      || y >= n.y + n.height + GAP_Y,
     )
     const candidates: { x: number, y: number, distance: number }[] = []
     for (let dx = -SEARCH_RADIUS; dx <= SEARCH_RADIUS; dx += SEARCH_STEP) {
@@ -43,16 +45,23 @@ export function useAddModule() {
     return candidates.find(fits) ?? start
   }
 
+  /** The measured size of a rendered node. */
+  function size(nodeId: string) {
+    const { width = 0, height = 0 } = getInternalNode(nodeId)?.measured ?? {}
+    return { width, height }
+  }
+
   function centerNode(nodeId: string, avoidOverlap: boolean) {
     const { off } = onNodesInitialized(() => {
       updateNode(nodeId, (node) => {
+        const { width, height } = size(nodeId)
         const centered = {
-          x: node.position.x - node.dimensions.width / 2,
-          y: node.position.y - node.dimensions.height / 2,
+          x: node.position.x - width / 2,
+          y: node.position.y - height / 2,
         }
         return {
           position: avoidOverlap
-            ? findFreePosition(nodeId, centered, node.dimensions.width, node.dimensions.height)
+            ? findFreePosition(nodeId, centered, width, height)
             : centered,
         }
       })
@@ -65,16 +74,16 @@ export function useAddModule() {
 
   /** Insert a module of the given type at a screen-space coordinate. */
   function addModuleAtScreen(type: string, screen: { x: number, y: number }, avoidOverlap = false) {
-    const position = screenToFlowCoordinate(screen)
+    const position = screenToFlowPosition(screen)
     const nodeId = crypto.randomUUID()
-    addNodes({ id: nodeId, type, position })
+    addNodes({ id: nodeId, type, position, data: {} })
     centerNode(nodeId, avoidOverlap)
     return nodeId
   }
 
   /** Insert a module of the given type at the centre of the visible canvas. */
   function addModuleAtViewportCenter(type: string) {
-    const el = vueFlowRef.value
+    const el = store.vueFlowRef
     if (!el) {
       return null
     }

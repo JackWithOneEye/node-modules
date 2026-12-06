@@ -22,13 +22,13 @@ export default defineNuxtConfig({
   imports: {
     presets: [
       {
-        from: '@vue-flow/core',
+        from: '@xyflow/vue',
         imports: [
           'Position',
-          'useHandleConnections',
           'useNode',
           'useNodesInitialized',
           'useVueFlow',
+          'useVueFlowStore',
         ],
       },
     ],
@@ -57,13 +57,9 @@ export default defineNuxtConfig({
       include: [
         '@vue/devtools-core',
         '@vue/devtools-kit',
-        '@vue-flow/core',
-        '@vue-flow/controls',
-        '@vue-flow/background',
-        '@vue-flow/minimap',
+        '@xyflow/vue',
         'pts',
         'webmidi',
-        '@vue-flow/node-toolbar',
       ],
     },
 

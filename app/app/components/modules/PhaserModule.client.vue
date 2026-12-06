@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Position } from '@vue-flow/core'
+import { Position } from '@xyflow/vue'
 
 export type PhaserModuleProps = {
   id: string

@@ -1,5 +1,13 @@
 <script lang="ts" setup>
+import { setupVueFlow } from '@xyflow/vue'
+
+// The editor's single Vue Flow store, shared by the toolbar, the quick-add
+// palette and the page's editor below. It lives as long as this layout, so
+// it survives the editor remounting when another patch opens.
+const flow = setupVueFlow()
 const store = useDataStore()
+store.attachFlow(flow)
+onUnmounted(() => store.detachFlow(flow))
 const toast = useToast()
 const { confirm: showConfirm } = useConfirmModal()
 const confirmDiscard = useConfirmDiscard()
@@ -13,7 +21,6 @@ watch(() => route.path, (path) => {
 const { canUndo, canRedo, undo, redo } = useEditorHistory()
 const { copy, paste, duplicate, deleteSelection } = useEditorClipboard()
 const { open: openQuickAdd, visible: quickAddVisible } = useQuickAdd()
-const { getNodes, getEdges } = useEditorFlow()
 
 const showOpenDialog = ref(false)
 const showSaveAsDialog = ref(false)
@@ -107,12 +114,8 @@ function confirmDeleteCurrentPatch() {
 }
 
 function selectAllModules() {
-  for (const n of getNodes.value) {
-    n.selected = true
-  }
-  for (const edge of getEdges.value) {
-    edge.selected = false
-  }
+  flow.removeSelectedEdges()
+  flow.addSelectedNodes([...flow.getNodes.value])
 }
 
 function onShortcut(e: KeyboardEvent) {

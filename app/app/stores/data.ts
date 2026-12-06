@@ -1,8 +1,17 @@
-import type { Node, Edge, ViewportTransform } from '@vue-flow/core'
+import type { Node, Edge, Viewport, VueFlowInstance } from '@xyflow/vue'
 
-const EDGE_COORDINATE_KEYS = new Set(['sourceX', 'sourceY', 'targetX', 'targetY'])
+// Vue Flow state that is not part of a patch: UI state, plus fields that
+// Vue Flow 1 filled in and stored in patches (edge endpoint coordinates,
+// default edge type and label, node `initialized`). The editor uses neither
+// edge types nor labels.
+const TRANSIENT_NODE_KEYS = new Set(['selected', 'dragging', 'resizing', 'measured', 'initialized'])
+const TRANSIENT_EDGE_KEYS = new Set(['selected', 'sourceX', 'sourceY', 'targetX', 'targetY', 'type', 'label'])
 
-export type ImportData = { nodes: Node[], edges: Edge[], viewport?: ViewportTransform }
+function withoutKeys<T extends object>(element: T, keys: Set<string>): T {
+  return Object.fromEntries(Object.entries(element).filter(([key]) => !keys.has(key))) as T
+}
+
+export type ImportData = { nodes: Node[], edges: Edge[], viewport?: Viewport }
 
 /**
  * Save state of the open patch. `baseline` is the hash of the content last
@@ -25,10 +34,32 @@ export type SaveStatus
     | { kind: 'error', baseline: string | null, dirty: boolean }
 
 export const useDataStore = defineStore('data', () => {
-  const flow = useEditorFlow()
-  const nodes = flow.nodes // as Ref<Node[]>
-  const edges = flow.edges as Ref<Edge[]>
-  const toObject = flow.toObject
+  /** The editor's flow, attached by the editor layout while it is mounted. */
+  const flow = shallowRef<VueFlowInstance | null>(null)
+  const nodes = computed(() => flow.value?.getNodes.value ?? [])
+  const edges = computed(() => flow.value?.getEdges.value ?? [])
+
+  function attachFlow(instance: VueFlowInstance) {
+    flow.value = instance
+  }
+  function detachFlow(instance: VueFlowInstance) {
+    if (flow.value === instance) {
+      flow.value = null
+    }
+  }
+
+  /** The open patch's content, detached from the editor. */
+  function toObject(): ImportData {
+    if (!flow.value) {
+      return { nodes: [], edges: [] }
+    }
+    const { nodes, edges, viewport } = flow.value.toObject()
+    return JSON.parse(JSON.stringify({
+      nodes: nodes.map(n => withoutKeys(n, TRANSIENT_NODE_KEYS)),
+      edges: edges.map(e => withoutKeys(e, TRANSIENT_EDGE_KEYS)),
+      viewport,
+    }))
+  }
 
   const currentPatchId = ref<string | null>(null)
   const currentPatchName = ref('New patch')
@@ -49,17 +80,10 @@ export const useDataStore = defineStore('data', () => {
   }
 
   function hashOf(name: string, obj: ImportData): string {
-    // Edge endpoint coordinates are derived from rendered handle positions and
-    // get re-measured after load; they are not part of the patch state.
     return JSON.stringify(
       patchBody(name, obj),
-      (key, value) => {
-        if (EDGE_COORDINATE_KEYS.has(key)) {
-          return undefined
-        }
-        // drags leave transient fields such as `distance` on node positions
-        return key === 'position' ? { x: value.x, y: value.y } : value
-      },
+      // drags leave transient fields such as `distance` on node positions
+      (key, value) => key === 'position' ? { x: value.x, y: value.y } : value,
     )
   }
 
@@ -188,8 +212,8 @@ export const useDataStore = defineStore('data', () => {
   function resetPatch(id: 'new' | null) {
     currentPatchId.value = id
     currentPatchName.value = 'New patch'
-    nodes.value = []
-    edges.value = []
+    flow.value?.setNodes([])
+    flow.value?.setEdges([])
     pendingImportData.value = null
     patchLoadStarted()
   }
@@ -228,7 +252,7 @@ export const useDataStore = defineStore('data', () => {
       throw new Error('Invalid patch file format')
     }
     await openUnsaved(
-      { nodes: parsed.nodes as Node[], edges: parsed.edges as Edge[], viewport: parsed.viewport as ViewportTransform | undefined },
+      { nodes: parsed.nodes as Node[], edges: parsed.edges as Edge[], viewport: parsed.viewport as Viewport | undefined },
       (parsed.name as string) ?? 'Imported Patch',
     )
   }
@@ -256,8 +280,7 @@ export const useDataStore = defineStore('data', () => {
     if (!currentPatchId.value) {
       return
     }
-    const obj = toObject()
-    await openUnsaved({ nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport }, `Copy of ${currentPatchName.value}`)
+    await openUnsaved(toObject(), `Copy of ${currentPatchName.value}`)
   }
 
   return {
@@ -280,5 +303,7 @@ export const useDataStore = defineStore('data', () => {
     deletePatch,
     copyCurrentPatch,
     pendingImportData,
+    attachFlow,
+    detachFlow,
   }
 })

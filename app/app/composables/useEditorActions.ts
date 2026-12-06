@@ -7,22 +7,15 @@
  */
 
 export function useEditorActions() {
-  const { getNodes, getEdges, removeNodes, removeEdges } = useEditorFlow()
+  const { getNode, getEdges, getSelectedNodes, removeNodes, removeEdges, removeSelectedEdges, addSelectedNodes } = useVueFlow()
   const { duplicate } = useEditorClipboard()
 
   function duplicateNode(nodeId: string) {
-    for (const n of getNodes.value) {
-      if (n.id === nodeId) {
-        if (n.selected) {
-          duplicate()
-          return
-        }
-        n.selected = true
-        break
-      }
-    }
-    for (const e of getEdges.value) {
-      e.selected = false
+    const node = getNode(nodeId)
+    if (node && !node.selected) {
+      // duplicate it along with the current selection, without selected edges
+      removeSelectedEdges()
+      addSelectedNodes([...getSelectedNodes.value, node])
     }
     duplicate()
   }

@@ -1,4 +1,4 @@
-import type { Edge, Node } from '@vue-flow/core'
+import type { Edge, Node } from '@xyflow/vue'
 
 /**
  * Snapshot-based undo/redo for the editor.
@@ -25,8 +25,8 @@ type Snapshot = {
 type AttachedFlow = {
   setNodes: (nodes: Node[]) => void
   setEdges: (edges: Edge[]) => void
-  getNodes: () => Node[]
-  getEdges: () => Edge[]
+  getNodes: () => readonly Node[]
+  getEdges: () => readonly Edge[]
   audioConnect: AudioWire
   audioDisconnect: AudioWire
 }
@@ -75,7 +75,7 @@ function snapshotEqual(a: Snapshot, b: Snapshot): boolean {
     && JSON.stringify(a) === JSON.stringify(b)
 }
 
-function takeSnapshot(getNodes: () => Node[], getEdges: () => Edge[]): Snapshot {
+function takeSnapshot(getNodes: () => readonly Node[], getEdges: () => readonly Edge[]): Snapshot {
   // Strip transient UI fields; keep only what defines editor state.
   const nodes: Node[] = []
   for (const n of getNodes()) {
@@ -235,7 +235,7 @@ export function useEditorHistory() {
   function attach(opts: { audioConnect: AudioWire, audioDisconnect: AudioWire, startsEmpty: boolean }) {
     detach()
 
-    const flow = useEditorFlow()
+    const flow = useVueFlow()
 
     const attached: AttachedFlow = {
       setNodes: nodes => flow.setNodes(nodes),
@@ -280,13 +280,13 @@ export function useEditorHistory() {
       // 'add' is committed explicitly by `useAddModule` after the
       // post-init position centering completes — otherwise the
       // snapshot would record the pre-centered position.
-      if (changes.some(c => c.type === 'remove')) {
+      if (changes.getByType('remove').length > 0) {
         commit()
       }
     })
 
     const { off: offEdgesChange } = flow.onEdgesChange((changes) => {
-      if (changes.some(c => c.type === 'add' || c.type === 'remove')) {
+      if (changes.getByType('add').length > 0 || changes.getByType('remove').length > 0) {
         commit()
       }
     })

@@ -1,28 +1,75 @@
 <script lang="ts" setup>
-import { VueFlow } from '@vue-flow/core'
-import { Controls } from '@vue-flow/controls'
-import { Background } from '@vue-flow/background'
-import { MiniMap } from '@vue-flow/minimap'
-import type { Node, Edge, ViewportTransform } from '@vue-flow/core'
+import { Background, Controls, MiniMap, VueFlow } from '@xyflow/vue'
+import type { Node, Edge, NodeProps, Viewport } from '@xyflow/vue'
+import type { Component, FunctionalComponent } from 'vue'
+import { ADSRModule, AmpModule, AudioSourceModule, BitCrusherModule, CabinetModule, DecimatorModule, DeepFryer2Module, DeepFryerModule, DelayLineModule, DestinationModule, DistortionModule, DynamicsCompressorModule, EnvelopeGeneratorModule, EnvelopeTrackerModule, FMOscillatorModule, FMVoiceModule, GainModule, GraindrModule, KaossPadModule, KeyboardModule, LFOModule, MidiInputModule, MultiFilterModule, MultiplierModule, NoiseModule, OscillatorModule, OscilloscopeModule, PhaserModule, PitchTrackerModule, SequencerModule, SpectrumAnalyzerModule, ValueModule, WaveshaperModule } from '#components'
 
 export type ModuleEditorProps = {
   initialData: {
     nodes: Node[]
     edges: Edge[]
-    viewport?: ViewportTransform
+    viewport?: Viewport
   }
 }
 const { initialData } = defineProps<ModuleEditorProps>()
+
+const moduleComponents: Record<string, Component> = {
+  [AudioModuleType.ADSR]: ADSRModule,
+  [AudioModuleType.EnvelopeGenerator]: EnvelopeGeneratorModule,
+  [AudioModuleType.AudioSource]: AudioSourceModule,
+  [AudioModuleType.Amp]: AmpModule,
+  [AudioModuleType.BitCrusher]: BitCrusherModule,
+  [AudioModuleType.Cabinet]: CabinetModule,
+  [AudioModuleType.Decimator]: DecimatorModule,
+  [AudioModuleType.DelayLine]: DelayLineModule,
+  [AudioModuleType.Distortion]: DistortionModule,
+  [AudioModuleType.Destination]: DestinationModule,
+  [AudioModuleType.DynamicsCompressor]: DynamicsCompressorModule,
+  [AudioModuleType.EnvelopeTracker]: EnvelopeTrackerModule,
+  [AudioModuleType.Gain]: GainModule,
+  [AudioModuleType.DeepFryer]: DeepFryerModule,
+  [AudioModuleType.DeepFryer2]: DeepFryer2Module,
+  [AudioModuleType.Graindr]: GraindrModule,
+  [AudioModuleType.LFO]: LFOModule,
+  [AudioModuleType.MidiInput]: MidiInputModule,
+  [AudioModuleType.MultiFilter]: MultiFilterModule,
+  [AudioModuleType.Phaser]: PhaserModule,
+  [AudioModuleType.Multiplier]: MultiplierModule,
+  [AudioModuleType.Noise]: NoiseModule,
+  [AudioModuleType.Oscillator]: OscillatorModule,
+  [AudioModuleType.FMOscillator]: FMOscillatorModule,
+  [AudioModuleType.FMVoice]: FMVoiceModule,
+  [AudioModuleType.Oscilloscope]: OscilloscopeModule,
+  [AudioModuleType.SpectrumAnalyzer]: SpectrumAnalyzerModule,
+  [AudioModuleType.PitchTracker]: PitchTrackerModule,
+  [AudioModuleType.Sequencer]: SequencerModule,
+  [AudioModuleType.Value]: ValueModule,
+  [AudioModuleType.KaossPad]: KaossPadModule,
+  [AudioModuleType.Keyboard]: KeyboardModule,
+  [AudioModuleType.Waveshaper]: WaveshaperModule,
+}
+// Vue Flow renders a `#node-<type>` slot as the node's component type, and the
+// slot functions are recreated whenever this editor re-renders, so a module
+// would remount (and rebuild its audio) on its next update. These node types
+// keep one component per module type.
+const nodeTypes = Object.fromEntries(Object.entries(moduleComponents).map(([type, component]) => {
+  const node: FunctionalComponent<NodeProps> = ({ id, data }) => h(component, { ...data, id, type })
+  return [type, markRaw(node)]
+}))
 
 const audioCtxStore = useAudioContextStore()
 await audioCtxStore.init()
 
 const dataStore = useDataStore()
 
-const { onConnect, onEdgesChange, addEdges, fitView, getNodes } = useEditorFlow()
-const nodes = ref(initialData.nodes)
-const edges = ref(initialData.edges)
-const viewport = ref(initialData.viewport)
+const { onConnect, onEdgesChange, addEdges, fitView, getNodes, getEdge } = useVueFlow()
+const nodes = shallowRef(initialData.nodes)
+const edges = shallowRef(initialData.edges)
+// The flow store outlives this editor, so the viewport is set explicitly. The
+// pane applies `default-viewport` only once it mounts, after the modules have
+// taken the clean baseline; the viewport binding sets it during setup.
+const initialViewport = initialData.viewport ?? { x: 0, y: 0, zoom: 1 }
+const viewport = ref(initialViewport)
 
 const isCanvasEmpty = computed(() => getNodes.value.length === 0)
 const { addModuleAtViewportCenter } = useAddModule()
@@ -35,7 +82,7 @@ function addStarterModule(type: string) {
 
 // with no selection, `nodes: []` makes fitView fit every node
 function fitToSelection() {
-  fitView({ nodes: getNodes.value.filter(n => n.selected).map(n => n.id), padding: 0.2 })
+  fitView({ nodes: getNodes.value.filter(n => n.selected), padding: '8.3%' })
 }
 
 const starterModules = [
@@ -71,18 +118,15 @@ onEdgesChange((changes) => {
   if (history.isApplying.value) {
     return
   }
-  // removeNodes() emits one remove change per removed endpoint, so an edge
-  // between two removed nodes shows up twice.
-  const removedIds = new Set<string>()
-  for (const change of changes) {
-    if (change.type === 'remove' && !removedIds.has(change.id)) {
-      removedIds.add(change.id)
-      audioCtxStore.disconnectModules(
-        change.source,
-        change.sourceHandle!,
-        change.target,
-        change.targetHandle!,
-      )
+  // A remove change only carries the edge id. This handler is registered
+  // before <VueFlow> registers the one that applies the changes, so the
+  // removed edges are still in the store here. removeNodes() emits one remove
+  // change per removed endpoint, so an edge between two removed nodes shows up twice.
+  const removedIds = new Set(changes.getByType('remove').map(change => change.id))
+  for (const id of removedIds) {
+    const edge = getEdge(id)
+    if (edge) {
+      audioCtxStore.disconnectModules(edge.source, edge.sourceHandle!, edge.target, edge.targetHandle!)
     }
   }
 })
@@ -92,12 +136,12 @@ onEdgesChange((changes) => {
 // register and would otherwise block wiring and dirty tracking forever.
 const loadedNodeIds = new Set(initialData.nodes.map(n => n.id))
 const { stop } = watch(() => audioCtxStore.registeredCount, () => {
-  const requiredIds = new Set(edges.value.flatMap<string>(e => [e.source, e.target]).filter(id => loadedNodeIds.has(id)))
+  const requiredIds = new Set(initialData.edges.flatMap<string>(e => [e.source, e.target]).filter(id => loadedNodeIds.has(id)))
   if (!requiredIds.values().every(id => audioCtxStore.isRegistered(id))) {
     return
   }
 
-  for (const { source, sourceHandle, target, targetHandle } of edges.value) {
+  for (const { source, sourceHandle, target, targetHandle } of initialData.edges) {
     audioCtxStore.connectModules(source, sourceHandle!, target, targetHandle!)
   }
   if (dataStore.currentPatchId) {
@@ -107,9 +151,10 @@ const { stop } = watch(() => audioCtxStore.registeredCount, () => {
 })
 if (initialData.nodes.length === 0) {
   // Nothing will register on its own: the first registration would be a
-  // module the user adds, which must not become the clean baseline.
+  // module the user adds, which must not become the clean baseline. Mounted,
+  // <VueFlow> has replaced the previous patch's viewport in the shared store.
   stop()
-  void nextTick(() => {
+  onMounted(() => {
     if (dataStore.currentPatchId) {
       dataStore.markClean()
     }
@@ -144,114 +189,21 @@ const { onDragOver, onDrop, onDragLeave, isDragOver } = useDnDModule()
     @dragleave="onDragLeave"
   >
     <VueFlow
-      :nodes="nodes as Node[]"
-      :edges="edges"
-      :default-viewport="viewport"
+      v-model:nodes="nodes"
+      v-model:edges="edges"
+      v-model:viewport="viewport"
+      :default-viewport="initialViewport"
+      :node-types="nodeTypes"
+      force-color-mode="dark"
       :min-zoom="0.25"
       :max-zoom="2"
       class="flex-1 bg-black text-white"
     >
-      <template #[`node-${AudioModuleType.ADSR}`]="{ id, type, data }">
-        <ADSRModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.EnvelopeGenerator}`]="{ id, type, data }">
-        <EnvelopeGeneratorModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.AudioSource}`]="{ id, type, data }">
-        <AudioSourceModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Amp}`]="{ id, type, data }">
-        <AmpModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.BitCrusher}`]="{ id, type, data }">
-        <BitCrusherModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Cabinet}`]="{ id, type, data }">
-        <CabinetModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Decimator}`]="{ id, type, data }">
-        <DecimatorModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.DelayLine}`]="{ id, type, data }">
-        <DelayLineModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Distortion}`]="{ id, type, data }">
-        <DistortionModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Destination}`]="{ id, type, data }">
-        <DestinationModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.DynamicsCompressor}`]="{ id, type, data }">
-        <DynamicsCompressorModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.EnvelopeTracker}`]="{ id, type, data }">
-        <EnvelopeTrackerModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Gain}`]="{ id, type, data }">
-        <GainModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.DeepFryer}`]="{ id, type, data }">
-        <DeepFryerModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.DeepFryer2}`]="{ id, type, data }">
-        <DeepFryer2Module v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Graindr}`]="{ id, type, data }">
-        <GraindrModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.LFO}`]="{ id, type, data }">
-        <LFOModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.MidiInput}`]="{ id, type, data }">
-        <MidiInputModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.MultiFilter}`]="{ id, type, data }">
-        <MultiFilterModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Phaser}`]="{ id, type, data }">
-        <PhaserModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Multiplier}`]="{ id, type, data }">
-        <MultiplierModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Noise}`]="{ id, type, data }">
-        <NoiseModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Oscillator}`]="{ id, type, data }">
-        <OscillatorModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.FMOscillator}`]="{ id, type, data }">
-        <FMOscillatorModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.FMVoice}`]="{ id, type, data }">
-        <FMVoiceModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Oscilloscope}`]="{ id, type, data }">
-        <OscilloscopeModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.SpectrumAnalyzer}`]="{ id, type, data }">
-        <SpectrumAnalyzerModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.PitchTracker}`]="{ id, type, data }">
-        <PitchTrackerModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Sequencer}`]="{ id, type, data }">
-        <SequencerModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Value}`]="{ id, type, data }">
-        <ValueModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.KaossPad}`]="{ id, type, data }">
-        <KaossPadModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Keyboard}`]="{ id, type, data }">
-        <KeyboardModule v-bind="{ ...data, id, type }" />
-      </template>
-      <template #[`node-${AudioModuleType.Waveshaper}`]="{ id, type, data }">
-        <WaveshaperModule v-bind="{ ...data, id, type }" />
-      </template>
       <Background :class="{ 'bg-slate-900': isDragOver }" />
-      <Controls position="bottom-right" />
+      <Controls
+        position="bottom-right"
+        orientation="horizontal"
+      />
       <MiniMap
         pannable
         zoomable

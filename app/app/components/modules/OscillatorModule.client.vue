@@ -51,7 +51,7 @@ watch(waveformIndex, (waveform, oldWaveform) => {
   if (waveform !== oldWaveform) {
     oscillatorNode.type = waveforms[waveform]
   }
-  updateNodeData<OscillatorModuleProps>(props.id, { waveform: waveforms[waveform] })
+  updateNodeData(props.id, { waveform: waveforms[waveform] })
 })
 
 const frequencyEnabled = useParam('frequencyEnabled', props.frequencyEnabled, (curr) => {

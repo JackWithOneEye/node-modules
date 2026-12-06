@@ -1,6 +1,5 @@
 <script lang="ts" setup>
-import { NodeToolbar } from '@vue-flow/node-toolbar'
-import { Position } from '@vue-flow/core'
+import { NodeToolbar, Position } from '@xyflow/vue'
 
 export type BaseModuleShellProps = {
   id: string
@@ -10,7 +9,7 @@ export type BaseModuleShellProps = {
 
 const props = defineProps<BaseModuleShellProps>()
 
-const { findNode, updateNodeData } = useVueFlow()
+const { getNode, updateNodeData } = useVueFlow()
 const { commit: historyCommit } = useEditorHistory()
 const { duplicateNode, deleteNode, disconnectAll } = useEditorActions()
 
@@ -21,10 +20,10 @@ const moduleLabel = computed(() => moduleEntry.value?.label ?? props.type)
 const moduleIcon = computed(() => moduleEntry.value?.icon ?? 'ph:package')
 
 const isEditing = ref(false)
-const isSelected = computed(() => findNode(props.id)?.selected ?? false)
+const isSelected = computed(() => getNode(props.id)?.selected ?? false)
 
 function onTitleCommit(title: string) {
-  if (findNode(props.id)) {
+  if (getNode(props.id)) {
     updateNodeData(props.id, { title })
     historyCommit()
   }

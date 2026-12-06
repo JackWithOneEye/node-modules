@@ -1,4 +1,4 @@
-import type { Edge, GraphEdge, GraphNode, Node } from '@vue-flow/core'
+import type { Edge, Node } from '@xyflow/vue'
 
 /**
  * In-memory copy/paste/duplicate for editor selections.
@@ -14,19 +14,20 @@ import type { Edge, GraphEdge, GraphNode, Node } from '@vue-flow/core'
  */
 
 type Clipboard = {
-  nodes: Array<Pick<GraphNode, 'id' | 'type' | 'position' | 'data'>>
-  edges: Array<Pick<GraphEdge, 'id' | 'source' | 'target' | 'sourceHandle' | 'targetHandle'> & Partial<Pick<GraphEdge, 'data' | 'style'>>>
+  nodes: Array<Pick<Node, 'id' | 'type' | 'position' | 'data'>>
+  edges: Array<Pick<Edge, 'id' | 'source' | 'target' | 'sourceHandle' | 'targetHandle'> & Partial<Pick<Edge, 'data' | 'style'>>>
 }
 
 const buffer = ref<Clipboard | null>(null)
 
 type AttachedFlow = {
-  getNodes: () => GraphNode[]
-  getEdges: () => GraphEdge[]
+  getNodes: () => readonly Node[]
+  getEdges: () => readonly Edge[]
   addNodes: (nodes: Node[]) => void
   addEdges: (edges: Edge[]) => void
   removeNodes: (ids: string[]) => void
   removeEdges: (ids: string[]) => void
+  selectOnly: (nodes: Node[]) => void
   onNodesInitialized: (cb: () => void) => { off: () => void }
   audioConnect: AudioWire
 }
@@ -144,12 +145,7 @@ function pasteClipboard(clip: Clipboard) {
 
   // Select the freshly pasted nodes & clear any stale edge selection
   // so an immediate Delete only affects the paste.
-  for (const n of attached.getNodes()) {
-    n.selected = expectedIds.has(n.id)
-  }
-  for (const e of attached.getEdges()) {
-    e.selected = false
-  }
+  attached.selectOnly(newNodes)
 }
 
 function copy() {
@@ -199,7 +195,7 @@ function detach() {
 export function useEditorClipboard() {
   function attach(opts: { audioConnect: AudioWire }) {
     detach()
-    const flow = useEditorFlow()
+    const flow = useVueFlow()
     attached = {
       getNodes: () => flow.getNodes.value,
       getEdges: () => flow.getEdges.value,
@@ -207,6 +203,12 @@ export function useEditorClipboard() {
       addEdges: edges => flow.addEdges(edges),
       removeNodes: ids => flow.removeNodes(ids),
       removeEdges: ids => flow.removeEdges(ids),
+      selectOnly: (nodes) => {
+        // selection changes, not in-place `selected` writes: Vue Flow does not track those
+        flow.removeSelectedNodes()
+        flow.removeSelectedEdges()
+        flow.addSelectedNodes(nodes)
+      },
       onNodesInitialized: cb => flow.onNodesInitialized(cb),
       audioConnect: opts.audioConnect,
     }

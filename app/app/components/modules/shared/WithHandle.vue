@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Position, type HandleType } from '@vue-flow/core'
+import { Position, type HandleType } from '@xyflow/vue'
 import type { SignalType } from '~/utils/module'
 
 interface Props {

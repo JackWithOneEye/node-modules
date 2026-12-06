@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue'
-import { Position } from '@vue-flow/core'
+import { Position } from '@xyflow/vue'
 import type { ModulePort } from '~/utils/module'
 
 export type ModulePortRowProps = {

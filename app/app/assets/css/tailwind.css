@@ -1,10 +1,10 @@
+/* Vue Flow's styles sit in the `xyflow` layer: after Tailwind's preflight, before its utilities */
+@layer theme, base, xyflow, components, utilities;
+
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-@import '@vue-flow/core/dist/style.css';
-@import '@vue-flow/core/dist/theme-default.css';
-@import '@vue-flow/controls/dist/style.css';
-@import '@vue-flow/minimap/dist/style.css';
+@import '@xyflow/vue/style.css';
 
 :root {
   --ui-bg: var(--color-black);
@@ -55,6 +55,10 @@
   @apply cursor-auto
 }
 
+.vue-flow {
+  --xy-background-color: var(--color-black);
+}
+
 .vue-flow__node {
   @apply bg-black text-white
 }
@@ -73,7 +77,7 @@
 }
 
 .vue-flow__controls {
-  @apply flex flex-wrap justify-center border-white bottom-4 right-4 left-auto top-auto
+  @apply flex flex-wrap justify-center border-white bottom-4 right-4 left-auto top-auto m-0
 }
 
 .vue-flow__controls .vue-flow__controls-button {
@@ -89,7 +93,7 @@
 }
 
 .vue-flow__minimap {
-  @apply bg-neutral-900 border border-neutral-700 rounded top-4 right-4 bottom-auto left-auto max-h-48
+  @apply bg-neutral-900 border border-neutral-700 rounded top-4 right-4 bottom-auto left-auto max-h-48 m-0
 }
 
 .vue-flow__minimap-node {
