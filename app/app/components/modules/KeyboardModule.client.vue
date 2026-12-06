@@ -21,10 +21,7 @@ noteNode.start()
 retriggerNode.start()
 
 const octaveShift = useParam('octaveShift', props.octaveShift)
-const octaveLabel = computed(() => {
-  const base = 4 + octaveShift.value
-  return `C${base}`
-})
+const octaveLabel = computed(() => `C${4 + octaveShift.value}`)
 const baseMidi = computed(() => 60 + octaveShift.value * 12)
 
 const nodesMap: Record<string, ConstantSourceNode> = {
@@ -35,29 +32,9 @@ const nodesMap: Record<string, ConstantSourceNode> = {
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect(outputId, target, targetIndex) {
-      const node = nodesMap[outputId]
-      if (!node) {
-        return
-      }
-      if (target instanceof AudioParam) {
-        node.connect(target, 0)
-        return
-      }
-      node.connect(target, 0, targetIndex)
-    },
-    disconnect(outputId, target, targetIndex) {
-      const node = nodesMap[outputId]
-      if (!node) {
-        return
-      }
-      if (target instanceof AudioParam) {
-        node.disconnect(target, 0)
-        return
-      }
-      node.disconnect(target, 0, targetIndex)
-    },
+  getSource: (outputId) => {
+    const node = nodesMap[outputId]
+    return node && { node, outputIndex: 0 }
   },
 })
 
@@ -86,9 +63,7 @@ function keyOn(midi: number) {
 }
 
 function keyOff() {
-  if (activeKey.value !== null) {
-    activeKey.value = null
-  }
+  activeKey.value = null
   activeSemi.value = null
   store.setParamValue(gateNode.offset, 0)
 }
@@ -102,15 +77,7 @@ function onKeyPointerDown(event: PointerEvent, midi: number) {
   keyOn(midi)
 }
 
-function onWindowPointerUp(event: PointerEvent) {
-  if (activePointerId.value !== null && event.pointerId !== activePointerId.value) {
-    return
-  }
-  activePointerId.value = null
-  keyOff()
-}
-
-function onWindowPointerCancel(event: PointerEvent) {
+function onWindowPointerEnd(event: PointerEvent) {
   if (activePointerId.value !== null && event.pointerId !== activePointerId.value) {
     return
   }
@@ -123,34 +90,28 @@ function onWindowMouseUp() {
   if (activePointerId.value !== null && activePointerType !== 'mouse') {
     return
   }
-  if (activePointerId.value !== null) {
-    activePointerId.value = null
-  }
+  activePointerId.value = null
   keyOff()
 }
 
 function onWindowBlur() {
-  if (activePointerId.value !== null) {
-    activePointerId.value = null
-  }
+  activePointerId.value = null
   keyOff()
 }
 
 function onVisibilityChange() {
-  if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+  if (document.visibilityState === 'hidden') {
     onWindowBlur()
   }
 }
 
 const abortCtrlr = new AbortController()
 onMounted(() => {
-  window.addEventListener('pointerup', onWindowPointerUp, { signal: abortCtrlr.signal })
-  window.addEventListener('pointercancel', onWindowPointerCancel, { signal: abortCtrlr.signal })
+  window.addEventListener('pointerup', onWindowPointerEnd, { signal: abortCtrlr.signal })
+  window.addEventListener('pointercancel', onWindowPointerEnd, { signal: abortCtrlr.signal })
   window.addEventListener('mouseup', onWindowMouseUp, { signal: abortCtrlr.signal })
   window.addEventListener('blur', onWindowBlur, { signal: abortCtrlr.signal })
-  if (typeof document !== 'undefined') {
-    document.addEventListener('visibilitychange', onVisibilityChange, { signal: abortCtrlr.signal })
-  }
+  document.addEventListener('visibilitychange', onVisibilityChange, { signal: abortCtrlr.signal })
 })
 
 onUnmounted(() => {

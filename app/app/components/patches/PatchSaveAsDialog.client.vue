@@ -1,15 +1,9 @@
 <script lang="ts" setup>
-const props = defineProps<{ visible: boolean }>()
-const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
+const visible = defineModel<boolean>('visible', { required: true })
 
 const store = useDataStore()
 const toast = useToast()
 const newName = ref(store.currentPatchName || 'New patch')
-
-const visible = computed({
-  get: () => props.visible,
-  set: v => emit('update:visible', v),
-})
 
 async function confirm() {
   const name = newName.value.trim()
@@ -27,7 +21,7 @@ async function confirm() {
   }
 }
 
-watch(() => props.visible, (v) => {
+watch(visible, (v) => {
   if (v) {
     newName.value = store.currentPatchName || 'New patch'
   }

@@ -29,23 +29,9 @@ const outputIndexMap: Record<string, number> = {
 }
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (outputId, target, targetIndex) => {
-      const outputIndex = outputIndexMap[outputId]
-      if (target instanceof AudioParam) {
-        multiFilterNode.connect(target, outputIndex)
-        return
-      }
-      multiFilterNode.connect(target, outputIndex, targetIndex)
-    },
-    disconnect: (outputId, target, targetIndex) => {
-      const outputIndex = outputIndexMap[outputId]!
-      if (target instanceof AudioParam) {
-        multiFilterNode.disconnect(target, outputIndex)
-        return
-      }
-      multiFilterNode.disconnect(target, outputIndex, targetIndex)
-    },
+  getSource: (outputId) => {
+    const outputIndex = outputIndexMap[outputId]
+    return outputIndex === undefined ? undefined : { node: multiFilterNode, outputIndex }
   },
   getTarget: {
     input: { type: 'audioNode', node: multiFilterNode, inputIndex: 0 },

@@ -4,10 +4,6 @@ await store.fetchPatchList()
 
 const showOpenDialog = ref(false)
 
-const sortedPatches = computed(() => {
-  return store.patches.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-})
-
 function requestLocale(): string | undefined {
   // e.g. "de-DE,de;q=0.9,en;q=0.8" → "de-DE"
   const tag = useRequestHeaders(['accept-language'])['accept-language']?.split(/[,;]/)[0]
@@ -89,7 +85,7 @@ function formatRelativeTime(iso: string): string {
 
       <!-- Recent patches -->
       <div
-        v-if="sortedPatches.length > 0"
+        v-if="store.sortedPatches.length > 0"
         class="text-left"
       >
         <h2 class="text-xs uppercase tracking-wide text-neutral-500 mb-3 px-1">
@@ -97,7 +93,7 @@ function formatRelativeTime(iso: string): string {
         </h2>
         <div class="space-y-1">
           <UButton
-            v-for="p in sortedPatches.slice(0, 5)"
+            v-for="p in store.sortedPatches.slice(0, 5)"
             :key="p.id"
             variant="ghost"
             color="neutral"
@@ -126,9 +122,6 @@ function formatRelativeTime(iso: string): string {
     </div>
 
     <!-- Open dialog (local to this page) -->
-    <PatchOpenDialog
-      :visible="showOpenDialog"
-      @update:visible="showOpenDialog = $event"
-    />
+    <PatchOpenDialog v-model:visible="showOpenDialog" />
   </div>
 </template>

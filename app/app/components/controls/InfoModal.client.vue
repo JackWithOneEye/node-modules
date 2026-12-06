@@ -1,18 +1,21 @@
 <script lang="ts" setup>
-const visible = ref(false)
+const visible = defineModel<boolean>('open', { default: false })
 
-defineExpose({
-  open: () => {
-    visible.value = true
+const sections = [
+  { title: 'Palette', rows: [{ label: 'Open QuickAdd palette', keys: ['A', '/', '⌘K'] }] },
+  { title: 'Patch', rows: [{ label: 'Save', keys: ['⌘S'] }] },
+  { title: 'History', rows: [{ label: 'Undo', keys: ['⌘Z'] }, { label: 'Redo', keys: ['⇧⌘Z', '⌘Y'] }] },
+  {
+    title: 'Editing',
+    rows: [
+      { label: 'Select all modules', keys: ['⌘A'] },
+      { label: 'Copy selection', keys: ['⌘C'] },
+      { label: 'Paste', keys: ['⌘V'] },
+      { label: 'Duplicate selection', keys: ['⌘D'] },
+      { label: 'Delete selection', keys: ['Delete'] },
+    ],
   },
-  toggle: () => {
-    visible.value = !visible.value
-  },
-})
-
-function close() {
-  visible.value = false
-}
+]
 </script>
 
 <template>
@@ -32,78 +35,38 @@ function close() {
             color="neutral"
             size="xs"
             class="justify-center"
-            @click="close"
+            @click="() => { visible = false }"
           />
         </div>
         <div class="px-4 py-4 space-y-4 max-h-[32rem] overflow-y-auto">
-          <section>
+          <section
+            v-for="section in sections"
+            :key="section.title"
+          >
             <h3 class="text-[10px] font-medium text-neutral-500 uppercase tracking-wide mb-2">
-              Palette
+              {{ section.title }}
             </h3>
             <div class="space-y-1.5 text-sm text-neutral-300">
-              <div class="flex justify-between items-center">
-                <span>Open QuickAdd palette</span>
-                <div class="flex gap-1">
-                  <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">A</kbd>
-                  <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">/</kbd>
-                  <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘K</kbd>
+              <div
+                v-for="row in section.rows"
+                :key="row.label"
+                class="flex justify-between items-center"
+              >
+                <span>{{ row.label }}</span>
+                <div
+                  v-if="row.keys.length > 1"
+                  class="flex gap-1"
+                >
+                  <kbd
+                    v-for="key in row.keys"
+                    :key="key"
+                    class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono"
+                  >{{ key }}</kbd>
                 </div>
-              </div>
-            </div>
-          </section>
-          <section>
-            <h3 class="text-[10px] font-medium text-neutral-500 uppercase tracking-wide mb-2">
-              Patch
-            </h3>
-            <div class="space-y-1.5 text-sm text-neutral-300">
-              <div class="flex justify-between items-center">
-                <span>Save</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘S</kbd>
-              </div>
-            </div>
-          </section>
-          <section>
-            <h3 class="text-[10px] font-medium text-neutral-500 uppercase tracking-wide mb-2">
-              History
-            </h3>
-            <div class="space-y-1.5 text-sm text-neutral-300">
-              <div class="flex justify-between items-center">
-                <span>Undo</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘Z</kbd>
-              </div>
-              <div class="flex justify-between items-center">
-                <span>Redo</span>
-                <div class="flex gap-1">
-                  <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⇧⌘Z</kbd>
-                  <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘Y</kbd>
-                </div>
-              </div>
-            </div>
-          </section>
-          <section>
-            <h3 class="text-[10px] font-medium text-neutral-500 uppercase tracking-wide mb-2">
-              Editing
-            </h3>
-            <div class="space-y-1.5 text-sm text-neutral-300">
-              <div class="flex justify-between items-center">
-                <span>Select all modules</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘A</kbd>
-              </div>
-              <div class="flex justify-between items-center">
-                <span>Copy selection</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘C</kbd>
-              </div>
-              <div class="flex justify-between items-center">
-                <span>Paste</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘V</kbd>
-              </div>
-              <div class="flex justify-between items-center">
-                <span>Duplicate selection</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">⌘D</kbd>
-              </div>
-              <div class="flex justify-between items-center">
-                <span>Delete selection</span>
-                <kbd class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono">Delete</kbd>
+                <kbd
+                  v-else
+                  class="px-1.5 py-0.5 bg-neutral-800 rounded text-xs font-mono"
+                >{{ row.keys[0] }}</kbd>
               </div>
             </div>
           </section>

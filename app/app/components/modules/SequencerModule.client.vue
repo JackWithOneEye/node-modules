@@ -62,22 +62,7 @@ watch(values, (curr) => {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        sequencerNode.connect(target, 0)
-        return
-      }
-      sequencerNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        sequencerNode.disconnect(target, 0)
-        return
-      }
-      sequencerNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: sequencerNode, outputIndex: 0 }),
   getTarget: {
     gateIn: { type: 'audioNode', node: sequencerNode, inputIndex: 0 },
   },

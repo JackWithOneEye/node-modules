@@ -12,22 +12,7 @@ const multiplierNode = new MultiplierWorkletNode(store.getAudioContext())
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        multiplierNode.connect(target, 0)
-        return
-      }
-      multiplierNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        multiplierNode.disconnect(target, 0)
-        return
-      }
-      multiplierNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: multiplierNode, outputIndex: 0 }),
   getTarget: {
     input1: { type: 'audioNode', node: multiplierNode, inputIndex: 0 },
     input2: { type: 'audioNode', node: multiplierNode, inputIndex: 1 },

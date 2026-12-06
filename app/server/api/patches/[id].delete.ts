@@ -1,12 +1,7 @@
 import { unlink } from 'fs/promises'
-import { join } from 'path'
 
 export default defineEventHandler(async (event) => {
-  const id = getRouterParam(event, 'id')
-  if (!id) {
-    throw createError({ statusCode: 400, statusMessage: 'Missing id' })
-  }
-  const filePath = join(process.env.DATA_STORE_DIRECTORY!, 'patches', `${id}.json`)
+  const { filePath } = patchFile(event)
   try {
     await unlink(filePath)
     return { success: true }

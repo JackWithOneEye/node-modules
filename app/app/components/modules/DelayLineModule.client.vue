@@ -17,33 +17,11 @@ const delayNode = new DelayNode(store.getAudioContext(), {
   delayTime: props.delayTime,
 })
 
-const delayTime = ref(props.delayTime)
-
-const { updateNodeData } = useVueFlow()
-
-watch(delayTime, (value) => {
-  store.setParamValue(delayNode.delayTime, value, 'lin')
-  updateNodeData<DelayLineModuleProps>(props.id, { delayTime: value })
-})
+const delayTime = useParam('delayTime', props.delayTime, value => store.setParamValue(delayNode.delayTime, value, 'lin'))
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        delayNode.connect(target, 0)
-        return
-      }
-      delayNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        delayNode.disconnect(target, 0)
-        return
-      }
-      delayNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: delayNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', inputIndex: 0, node: delayNode },
     delayTime: { type: 'param', param: delayNode.delayTime },

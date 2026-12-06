@@ -11,27 +11,20 @@ export const useModulePreferencesStore = defineStore('module-preferences', () =>
     if (typeof window === 'undefined') {
       return
     }
+    load(favoriteTypes, FAVORITES_KEY, MAX_FAVORITES, 'favorite')
+    load(recentTypes, RECENTS_KEY, MAX_RECENTS, 'recent')
+  }
+
+  function load(target: Ref<string[]>, key: string, max: number, what: string) {
     try {
-      const favRaw = localStorage.getItem(FAVORITES_KEY)
-      if (favRaw) {
-        const parsed = JSON.parse(favRaw) as string[]
-        favoriteTypes.value = parsed.slice(0, MAX_FAVORITES)
+      const raw = localStorage.getItem(key)
+      if (raw) {
+        target.value = (JSON.parse(raw) as string[]).slice(0, max)
       }
     }
     catch (e) {
-      console.warn('Failed to load favorite types from localStorage', e)
-      favoriteTypes.value = []
-    }
-    try {
-      const recRaw = localStorage.getItem(RECENTS_KEY)
-      if (recRaw) {
-        const parsed = JSON.parse(recRaw) as string[]
-        recentTypes.value = parsed.slice(0, MAX_RECENTS)
-      }
-    }
-    catch (e) {
-      console.warn('Failed to load recent types from localStorage', e)
-      recentTypes.value = []
+      console.warn(`Failed to load ${what} types from localStorage`, e)
+      target.value = []
     }
   }
 

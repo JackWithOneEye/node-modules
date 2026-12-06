@@ -17,11 +17,7 @@ const props = withDefaults(defineProps<Props>(), {
   max: 100,
   step: 1,
   size: 60,
-  formatFn: undefined,
   unit: '',
-  disabled: false,
-  label: undefined,
-  centerLabel: false,
 })
 
 const emit = defineEmits<{
@@ -29,9 +25,7 @@ const emit = defineEmits<{
 }>()
 
 const knobRef = ref<HTMLElement | null>(null)
-const isDragging = ref(false)
-const dragStartY = ref(0)
-const dragStartValue = ref(0)
+const drag = { active: false, startY: 0, startValue: 0 }
 
 const cx = 50
 const cy = 50
@@ -41,12 +35,8 @@ const strokeWidth = computed(() => Math.max(props.size * 0.14, 5))
 const startAngleDeg = 230
 const sweepDeg = 260
 
-function degToRad(deg: number) {
-  return (deg * Math.PI) / 180
-}
-
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
-  const rad = degToRad(angleDeg - 90)
+  const rad = ((angleDeg - 90) * Math.PI) / 180
   return {
     x: cx + r * Math.cos(rad),
     y: cy + r * Math.sin(rad),
@@ -76,17 +66,9 @@ const arcBaseSize = computed(() => {
   return Math.max(bounds.width, bounds.height)
 })
 
-const viewBoxMargin = computed(() => {
-  return Math.max(strokeWidth.value * 0.05, 1)
-})
-
-const viewBoxSize = computed(() => {
-  return arcBaseSize.value + viewBoxMargin.value * 2
-})
-
 const svgViewBox = computed(() => {
   const bounds = arcBoundingBox.value
-  const size = viewBoxSize.value
+  const size = arcBaseSize.value + Math.max(strokeWidth.value * 0.05, 1) * 2
   const centerX = bounds.x + bounds.width / 2
   const centerY = bounds.y + bounds.height / 2
   return `${centerX - size / 2} ${centerY - size / 2} ${size} ${size}`
@@ -100,17 +82,9 @@ const backgroundArc = computed(() => {
   return describeArc(cx, cy, radius.value, startAngleDeg, startAngleDeg + sweepDeg)
 })
 
-const valueAngleDeg = computed(() => {
-  const pct = (props.modelValue - props.min) / (props.max - props.min)
-  return startAngleDeg + pct * sweepDeg
-})
-
 const valueArc = computed(() => {
-  if (props.modelValue <= props.min) {
-    return ''
-  }
-  const endAngle = valueAngleDeg.value
-  if (endAngle <= startAngleDeg) {
+  const endAngle = startAngleDeg + (props.modelValue - props.min) / (props.max - props.min) * sweepDeg
+  if (props.modelValue <= props.min || endAngle <= startAngleDeg) {
     return ''
   }
   return describeArc(cx, cy, radius.value, startAngleDeg, endAngle)
@@ -132,27 +106,27 @@ function onPointerDown(e: PointerEvent) {
     return
   }
   e.preventDefault()
-  isDragging.value = true
-  dragStartY.value = e.clientY
-  dragStartValue.value = props.modelValue
+  drag.active = true
+  drag.startY = e.clientY
+  drag.startValue = props.modelValue
   knobRef.value?.setPointerCapture(e.pointerId)
 }
 
 function onPointerMove(e: PointerEvent) {
-  if (!isDragging.value || props.disabled) {
+  if (!drag.active || props.disabled) {
     return
   }
-  const dy = dragStartY.value - e.clientY
+  const dy = drag.startY - e.clientY
   const range = props.max - props.min
   const sensitivity = Math.max(range / 120, props.step)
   const delta = dy * sensitivity
-  const raw = dragStartValue.value + delta
+  const raw = drag.startValue + delta
   const stepped = Math.round(raw / props.step) * props.step
   emit('update:modelValue', clamp(stepped, props.min, props.max))
 }
 
 function onPointerUp(e: PointerEvent) {
-  isDragging.value = false
+  drag.active = false
   if (knobRef.value?.hasPointerCapture(e.pointerId)) {
     knobRef.value.releasePointerCapture(e.pointerId)
   }
@@ -162,24 +136,27 @@ function onKeydown(e: KeyboardEvent) {
   if (props.disabled) {
     return
   }
-  if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
-    e.preventDefault()
-    const next = Math.min(props.max, props.modelValue + props.step)
-    emit('update:modelValue', next)
+  let next: number
+  switch (e.key) {
+    case 'ArrowUp':
+    case 'ArrowRight':
+      next = Math.min(props.max, props.modelValue + props.step)
+      break
+    case 'ArrowDown':
+    case 'ArrowLeft':
+      next = Math.max(props.min, props.modelValue - props.step)
+      break
+    case 'Home':
+      next = props.min
+      break
+    case 'End':
+      next = props.max
+      break
+    default:
+      return
   }
-  else if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
-    e.preventDefault()
-    const next = Math.max(props.min, props.modelValue - props.step)
-    emit('update:modelValue', next)
-  }
-  else if (e.key === 'Home') {
-    e.preventDefault()
-    emit('update:modelValue', props.min)
-  }
-  else if (e.key === 'End') {
-    e.preventDefault()
-    emit('update:modelValue', props.max)
-  }
+  e.preventDefault()
+  emit('update:modelValue', next)
 }
 </script>
 

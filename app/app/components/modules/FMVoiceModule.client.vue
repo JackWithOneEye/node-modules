@@ -193,22 +193,7 @@ const sourcePorts = [
 
 registerModule(id, {
   meta: { id, type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        fmVoiceNode.connect(target, 0)
-        return
-      }
-      fmVoiceNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        fmVoiceNode.disconnect(target, 0)
-        return
-      }
-      fmVoiceNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: fmVoiceNode, outputIndex: 0 }),
   getTarget: {
     frequency: { type: 'audioNode', node: fmVoiceNode, inputIndex: 0 },
     trigger: { type: 'audioNode', node: fmVoiceNode, inputIndex: 1 },
@@ -247,8 +232,6 @@ onUnmounted(() => {
             center-label
             :min="1"
             :max="32"
-            :scaling-factor="1"
-            unit=""
             @on-change="value => setParamValue(fmVoiceNode.algorithm, value)"
           />
         </div>

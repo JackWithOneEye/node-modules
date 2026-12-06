@@ -50,7 +50,7 @@ function routeChannel(channel: AudioSourceChannel) {
   splitter.connect(outputNode, left, 0)
   splitter.connect(outputNode, right, 1)
 }
-const channel = useOptionParam('channel', props.channel, routeChannel)
+const channel = useParam('channel', props.channel, routeChannel)
 routeChannel(channel.value)
 const channelOptions = [
   { label: 'Stereo', value: 'stereo' as const },
@@ -60,22 +60,7 @@ const channelOptions = [
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        outputNode.connect(target, 0)
-        return
-      }
-      outputNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        outputNode.disconnect(target, 0)
-        return
-      }
-      outputNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: outputNode, outputIndex: 0 }),
 })
 
 function teardown() {

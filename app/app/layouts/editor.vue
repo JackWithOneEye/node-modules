@@ -18,7 +18,7 @@ const { getNodes, getEdges } = useEditorFlow()
 const showOpenDialog = ref(false)
 const showSaveAsDialog = ref(false)
 const importInput = ref<HTMLInputElement>()
-const infoModalRef = ref<{ open: () => void, toggle: () => void } | null>(null)
+const showInfoModal = ref(false)
 
 const statusLabel = computed(() => {
   // a patch that was never saved must not claim to be "Saved"
@@ -81,17 +81,6 @@ async function onImportFile(event: Event) {
   input.value = ''
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  if (target.isContentEditable) {
-    return true
-  }
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-}
-
 const patchOpen = computed(() => !!store.currentPatchId)
 const canDelete = computed(() => !!store.currentPatchId && store.currentPatchId !== 'new')
 
@@ -147,7 +136,7 @@ function onShortcut(e: KeyboardEvent) {
 
   if (e.key === '?') {
     e.preventDefault()
-    infoModalRef.value?.toggle()
+    showInfoModal.value = !showInfoModal.value
     return
   }
 
@@ -297,7 +286,7 @@ onBeforeUnmount(() => {
           size="md"
           class="rounded-full w-9 h-9 p-0 justify-center"
           title="Keyboard shortcuts (?)"
-          @click="infoModalRef?.open()"
+          @click="() => { showInfoModal = true }"
         />
       </div>
     </header>
@@ -310,17 +299,11 @@ onBeforeUnmount(() => {
       @change="onImportFile"
     >
 
-    <PatchOpenDialog
-      :visible="showOpenDialog"
-      @update:visible="showOpenDialog = $event"
-    />
-    <PatchSaveAsDialog
-      :visible="showSaveAsDialog"
-      @update:visible="showSaveAsDialog = $event"
-    />
+    <PatchOpenDialog v-model:visible="showOpenDialog" />
+    <PatchSaveAsDialog v-model:visible="showSaveAsDialog" />
 
     <slot />
     <QuickAddPalette v-if="store.currentPatchId" />
-    <InfoModal ref="infoModalRef" />
+    <InfoModal v-model:open="showInfoModal" />
   </div>
 </template>

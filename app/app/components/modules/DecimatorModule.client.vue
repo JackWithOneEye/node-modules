@@ -39,22 +39,7 @@ const [stereoShift] = useAudioParam('stereoShift', props.stereoShift, value => s
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        decimatorNode.connect(target, 0)
-        return
-      }
-      decimatorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        decimatorNode.disconnect(target, 0)
-        return
-      }
-      decimatorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: decimatorNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: decimatorNode, inputIndex: 0 },
     reduction: { type: 'param', param: decimatorNode.reduction },

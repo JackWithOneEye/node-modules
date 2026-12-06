@@ -18,7 +18,6 @@ const gainNode = new GainNode(store.getAudioContext(), { gain: props.gainEnabled
 const gainCvNode = new GainNode(store.getAudioContext(), { gain: props.gainEnabled ? 1 : 0 })
 gainCvNode.connect(gainNode.gain)
 
-const gainEnabled = ref(props.gainEnabled)
 // while disabled the knob only changes the level that enabling restores
 const gain = useGainParam('gain', props.gain, (value) => {
   if (gainEnabled.value) {
@@ -28,38 +27,20 @@ const gain = useGainParam('gain', props.gain, (value) => {
 const minGain = -100
 const maxGain = 60
 
-const { updateNodeData } = useVueFlow()
-
-watch(gainEnabled, (curr, prev) => {
-  if (!curr && prev) {
+const gainEnabled = useParam('gainEnabled', props.gainEnabled, (curr) => {
+  if (!curr) {
     store.setParamValue(gainNode.gain, MIN_GAIN, 'lin')
     store.setParamValue(gainCvNode.gain, 0, 'lin')
   }
-  else if (curr && !prev) {
+  else {
     store.setParamValue(gainNode.gain, dB2Gain(gain.value), 'exp')
     store.setParamValue(gainCvNode.gain, 1, 'lin')
   }
-  updateNodeData<GainModuleProps>(props.id, { gainEnabled: curr })
 })
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        gainNode.connect(target, 0)
-        return
-      }
-      gainNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        gainNode.disconnect(target, 0)
-        return
-      }
-      gainNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: gainNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', inputIndex: 0, node: gainNode },
     gain: { type: 'audioNode', inputIndex: 0, node: gainCvNode },

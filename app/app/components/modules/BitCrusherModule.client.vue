@@ -28,22 +28,7 @@ const [scaledBits, actualBits] = useAudioParam('bits', props.bits, value => setP
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        bitCrusherNode.connect(target, 0)
-        return
-      }
-      bitCrusherNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        bitCrusherNode.disconnect(target, 0)
-        return
-      }
-      bitCrusherNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: bitCrusherNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: bitCrusherNode, inputIndex: 0 },
     bits: { type: 'param', param: bitCrusherNode.bits },

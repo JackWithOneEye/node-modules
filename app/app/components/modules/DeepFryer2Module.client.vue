@@ -29,22 +29,7 @@ const hopFmt = (v: number) => String(DEEP_FRYER_2_HOP_SIZES[Math.round(v)])
 
 registerModule(id, {
   meta: { id, type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        deepFryer2Node.connect(target, 0)
-        return
-      }
-      deepFryer2Node.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        deepFryer2Node.disconnect(target, 0)
-        return
-      }
-      deepFryer2Node.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: deepFryer2Node, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: deepFryer2Node, inputIndex: 0 },
     dryWetMix: { type: 'param', param: deepFryer2Node.dryWetMix },

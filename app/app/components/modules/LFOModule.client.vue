@@ -25,8 +25,8 @@ const lfoNode = new LFOWorkletNode(getAudioContext(), {
 })
 const [frequency] = useAudioParam('frequency', props.frequency, value => setParamValue(lfoNode.frequency, value))
 const [phase] = useAudioParam('phase', props.phase, value => setParamValue(lfoNode.phase, value * 2 * Math.PI, 'lin'))
-const polarity = useOptionParam('polarity', props.polarity, value => setParamValue(lfoNode.polarity, value))
-const waveform = useOptionParam('waveform', props.waveform, value => setParamValue(lfoNode.waveform, value))
+const polarity = useParam('polarity', props.polarity, value => setParamValue(lfoNode.polarity, value))
+const waveform = useParam('waveform', props.waveform, value => setParamValue(lfoNode.waveform, value))
 const waveformOptLabels = {
   [LFOWaveform.Sine]: 'sin',
   [LFOWaveform.Triangle]: 'tri',
@@ -38,22 +38,7 @@ const waveformOptLabels = {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        lfoNode.connect(target, 0)
-        return
-      }
-      lfoNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        lfoNode.disconnect(target, 0)
-        return
-      }
-      lfoNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: lfoNode, outputIndex: 0 }),
   getTarget: {
     phase: { type: 'param', param: lfoNode.phase },
   },

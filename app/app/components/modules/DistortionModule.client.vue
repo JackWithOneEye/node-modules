@@ -54,31 +54,11 @@ const knobs = reactive(([
   value: useAudioParam(knob.name, props[knob.name], value => setParamValue(distortionNode[knob.name], value))[0],
 })))
 
-const dcFilter = ref(props.dcFilter)
-const { updateNodeData } = useVueFlow()
-watch(dcFilter, (curr) => {
-  setParamValue(distortionNode.dcFilter, curr ? 1 : 0)
-  updateNodeData<DistortionModuleProps>(props.id, { dcFilter: curr })
-})
+const dcFilter = useParam('dcFilter', props.dcFilter, curr => setParamValue(distortionNode.dcFilter, curr ? 1 : 0))
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        distortionNode.connect(target, 0)
-        return
-      }
-      distortionNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        distortionNode.disconnect(target, 0)
-        return
-      }
-      distortionNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: distortionNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: distortionNode, inputIndex: 0 },
     inputGain: { type: 'param', param: distortionNode.inputGain },

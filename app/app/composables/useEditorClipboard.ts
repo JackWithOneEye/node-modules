@@ -27,20 +27,11 @@ type AttachedFlow = {
   addEdges: (edges: Edge[]) => void
   removeNodes: (ids: string[]) => void
   removeEdges: (ids: string[]) => void
-  /** Replace the current selection with exactly these node ids. */
-  selectOnly: (nodeIds: string[]) => void
   onNodesInitialized: (cb: () => void) => { off: () => void }
   audioConnect: AudioWire
 }
 let attached: AttachedFlow | null = null
 const pendingPasteOffs = new Set<() => void>()
-
-function clearPendingPastes() {
-  for (const off of pendingPasteOffs) {
-    off()
-  }
-  pendingPasteOffs.clear()
-}
 
 const PASTE_OFFSET = 32
 
@@ -94,23 +85,15 @@ function pasteClipboard(clip: Clipboard) {
   }
 
   // Map original ids to new uuids so edges stay valid.
-  const idMap = new Map<string, string>()
-  for (const n of clip.nodes) {
-    idMap.set(n.id, crypto.randomUUID())
-  }
+  const idMap = new Map(clip.nodes.map(n => [n.id, crypto.randomUUID()]))
 
-  const expectedIds = new Set<string>()
-  const newNodes: Node[] = []
-  for (const n of clip.nodes) {
-    const id = idMap.get(n.id)!
-    expectedIds.add(id)
-    newNodes.push({
-      id,
-      type: n.type,
-      position: { x: n.position.x + PASTE_OFFSET, y: n.position.y + PASTE_OFFSET },
-      data: clone(n.data),
-    })
-  }
+  const newNodes: Node[] = clip.nodes.map(n => ({
+    id: idMap.get(n.id)!,
+    type: n.type,
+    position: { x: n.position.x + PASTE_OFFSET, y: n.position.y + PASTE_OFFSET },
+    data: clone(n.data),
+  }))
+  const expectedIds = new Set(newNodes.map(n => n.id))
 
   const newEdges: Edge[] = []
   for (const e of clip.edges) {
@@ -145,18 +128,9 @@ function pasteClipboard(clip: Clipboard) {
   // ones (editor detached, our nodes missing) bail out.
   const flowRef = attached
   const { off } = flowRef.onNodesInitialized(() => {
-    if (attached !== flowRef) {
-      off()
-      pendingPasteOffs.delete(off)
-      return
-    }
-    const currentIds = new Set<string>()
-    for (const n of flowRef.getNodes()) {
-      currentIds.add(n.id)
-    }
-    if (!expectedIds.isSubsetOf(currentIds)) {
-      off()
-      pendingPasteOffs.delete(off)
+    off()
+    pendingPasteOffs.delete(off)
+    if (attached !== flowRef || !expectedIds.isSubsetOf(new Set(flowRef.getNodes().map(n => n.id)))) {
       return
     }
     for (const e of newEdges) {
@@ -165,14 +139,17 @@ function pasteClipboard(clip: Clipboard) {
       }
       flowRef.audioConnect(e.source, e.sourceHandle, e.target, e.targetHandle)
     }
-    off()
-    pendingPasteOffs.delete(off)
   })
   pendingPasteOffs.add(off)
 
   // Select the freshly pasted nodes & clear any stale edge selection
   // so an immediate Delete only affects the paste.
-  attached.selectOnly([...expectedIds])
+  for (const n of attached.getNodes()) {
+    n.selected = expectedIds.has(n.id)
+  }
+  for (const e of attached.getEdges()) {
+    e.selected = false
+  }
 }
 
 function copy() {
@@ -201,28 +178,21 @@ function deleteSelection() {
   if (!attached) {
     return
   }
-  const nodeIds: string[] = []
-  for (const n of attached.getNodes()) {
-    if (n.selected) {
-      nodeIds.push(n.id)
-    }
-  }
+  const nodeIds = attached.getNodes().filter(n => n.selected).map(n => n.id)
   if (nodeIds.length > 0) {
     attached.removeNodes(nodeIds)
   }
-  const edgeIds: string[] = []
-  for (const e of attached.getEdges()) {
-    if (e.selected) {
-      edgeIds.push(e.id)
-    }
-  }
+  const edgeIds = attached.getEdges().filter(e => e.selected).map(e => e.id)
   if (edgeIds.length > 0) {
     attached.removeEdges(edgeIds)
   }
 }
 
 function detach() {
-  clearPendingPastes()
+  for (const off of pendingPasteOffs) {
+    off()
+  }
+  pendingPasteOffs.clear()
   attached = null
 }
 
@@ -237,17 +207,6 @@ export function useEditorClipboard() {
       addEdges: edges => flow.addEdges(edges),
       removeNodes: ids => flow.removeNodes(ids),
       removeEdges: ids => flow.removeEdges(ids),
-      selectOnly: (nodeIds) => {
-        const set = new Set(nodeIds)
-        for (const n of flow.getNodes.value) {
-          n.selected = set.has(n.id)
-        }
-        // Also clear edge selection so an immediate Delete only
-        // touches the freshly selected nodes.
-        for (const e of flow.getEdges.value) {
-          e.selected = false
-        }
-      },
       onNodesInitialized: cb => flow.onNodesInitialized(cb),
       audioConnect: opts.audioConnect,
     }

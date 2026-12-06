@@ -25,7 +25,7 @@ const pctConv = linearConverter(100)
 const [depth] = useAudioParam('depth', props.depth, value => setParamValue(phaserNode.depth, value), pctConv)
 const [intensity] = useAudioParam('intensity', props.intensity, value => setParamValue(phaserNode.intensity, value), pctConv)
 const [stages] = useAudioParam('stages', props.stages, value => setParamValue(phaserNode.stages, value))
-const modulationMapping = useOptionParam('modulationMapping', props.modulationMapping, value => setParamValue(phaserNode.modulationMapping, value))
+const modulationMapping = useParam('modulationMapping', props.modulationMapping, value => setParamValue(phaserNode.modulationMapping, value))
 const modulationMappingOptLabels = {
   [ModulationMapping.Linear]: 'lin',
   [ModulationMapping.Exponential]: 'exp',
@@ -33,22 +33,7 @@ const modulationMappingOptLabels = {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        phaserNode.connect(target, 0)
-        return
-      }
-      phaserNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        phaserNode.disconnect(target, 0)
-        return
-      }
-      phaserNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: phaserNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: phaserNode, inputIndex: 0 },
     modulation: { type: 'param', param: phaserNode.modulation },
@@ -104,7 +89,6 @@ onUnmounted(() => {
           label="depth"
           :min="0"
           :max="100"
-          :step="1"
           :format-fn="(v) => v.toFixed(0) + '%'"
         />
       </WithHandle>
@@ -117,7 +101,6 @@ onUnmounted(() => {
           label="intensity"
           :min="0"
           :max="100"
-          :step="1"
           :format-fn="(v) => v.toFixed(0) + '%'"
         />
       </WithHandle>
@@ -126,7 +109,6 @@ onUnmounted(() => {
         label="stages"
         :min="1"
         :max="6"
-        :step="1"
         :format-fn="(v) => v.toFixed(0)"
       />
       <KnobInput

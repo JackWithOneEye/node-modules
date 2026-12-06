@@ -32,12 +32,7 @@ export function useEditorActions() {
   }
 
   function disconnectAll(nodeId: string) {
-    const ids: string[] = []
-    for (const e of getEdges.value) {
-      if (e.source === nodeId || e.target === nodeId) {
-        ids.push(e.id)
-      }
-    }
+    const ids = getEdges.value.filter(e => e.source === nodeId || e.target === nodeId).map(e => e.id)
     if (ids.length > 0) {
       removeEdges(ids)
     }

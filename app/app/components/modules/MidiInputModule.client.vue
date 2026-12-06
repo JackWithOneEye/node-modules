@@ -37,6 +37,12 @@ const gateNodes: ConstantSourceNode[] = []
 const noteNodes: ConstantSourceNode[] = []
 const retriggerNodes: ConstantSourceNode[] = []
 const velocityNodes: ConstantSourceNode[] = []
+const lanes = [
+  [gateNodes, gateMergerNode],
+  [noteNodes, noteMergerNode],
+  [retriggerNodes, retrigMergerNode],
+  [velocityNodes, velocityMergerNode],
+] as const
 
 const activeVoices = new Map<number, { note: number, velocity: number, lastPlayed: number, state: 'on' | 'off' }>()
 /** Keys still held without a voice (dropped or stolen), in press order; they sound again when a voice frees up. */
@@ -45,42 +51,21 @@ watch(selectedOutputCount, (curr, prev) => {
   prev ??= 0
   if (curr > prev) {
     for (let i = prev; i < curr; i++) {
-      const gateNode = new ConstantSourceNode(audioContext, { offset: 0 })
-      gateNode.start()
-      gateNode.connect(gateMergerNode, 0, i)
-      gateNodes.push(gateNode)
-      const noteNode = new ConstantSourceNode(audioContext, { offset: 0 })
-      noteNode.start()
-      noteNode.connect(noteMergerNode, 0, i)
-      noteNodes.push(noteNode)
-      const retriggerNode = new ConstantSourceNode(audioContext, { offset: 0 })
-      retriggerNode.start()
-      retriggerNode.connect(retrigMergerNode, 0, i)
-      retriggerNodes.push(retriggerNode)
-      const velocityNode = new ConstantSourceNode(audioContext, { offset: 0 })
-      velocityNode.start()
-      velocityNode.connect(velocityMergerNode, 0, i)
-      velocityNodes.push(velocityNode)
-
+      for (const [list, merger] of lanes) {
+        const node = new ConstantSourceNode(audioContext, { offset: 0 })
+        node.start()
+        node.connect(merger, 0, i)
+        list.push(node)
+      }
       activeVoices.set(i, { note: 0, velocity: 0, lastPlayed: 0, state: 'off' })
     }
   }
   else if (curr < prev) {
-    for (const removedGn of gateNodes.splice(curr)) {
-      removedGn.disconnect()
-      removedGn.stop()
-    }
-    for (const removedNn of noteNodes.splice(curr)) {
-      removedNn.disconnect()
-      removedNn.stop()
-    }
-    for (const removedRn of retriggerNodes.splice(curr)) {
-      removedRn.disconnect()
-      removedRn.stop()
-    }
-    for (const removedVn of velocityNodes.splice(curr)) {
-      removedVn.disconnect()
-      removedVn.stop()
+    for (const [list] of lanes) {
+      for (const removed of list.splice(curr)) {
+        removed.disconnect()
+        removed.stop()
+      }
     }
     for (let i = prev - 1; i >= curr; i--) {
       activeVoices.delete(i)
@@ -97,29 +82,9 @@ const nodesMap: Record<string, ChannelMergerNode> = {
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (outputId, target, targetIndex) => {
-      const node = nodesMap[outputId]
-      if (!node) {
-        return
-      }
-      if (target instanceof AudioParam) {
-        node.connect(target, 0)
-        return
-      }
-      node.connect(target, 0, targetIndex)
-    },
-    disconnect: (outputId, target, targetIndex) => {
-      const node = nodesMap[outputId]
-      if (!node) {
-        return
-      }
-      if (target instanceof AudioParam) {
-        node.disconnect(target, 0)
-        return
-      }
-      node.disconnect(target, 0, targetIndex)
-    },
+  getSource: (outputId) => {
+    const node = nodesMap[outputId]
+    return node && { node, outputIndex: 0 }
   },
 })
 
@@ -324,26 +289,13 @@ function teardown() {
   if (currentInput.value) {
     unbind(currentInput.value)
   }
-  for (const gn of gateNodes) {
-    gn.disconnect()
-    gn.stop()
+  for (const [list, merger] of lanes) {
+    for (const node of list) {
+      node.disconnect()
+      node.stop()
+    }
+    merger.disconnect()
   }
-  gateMergerNode.disconnect()
-  for (const nn of noteNodes) {
-    nn.disconnect()
-    nn.stop()
-  }
-  noteMergerNode.disconnect()
-  for (const rn of retriggerNodes) {
-    rn.disconnect()
-    rn.stop()
-  }
-  retrigMergerNode.disconnect()
-  for (const vn of velocityNodes) {
-    vn.disconnect()
-    vn.stop()
-  }
-  velocityMergerNode.disconnect()
   store.unregisterModule(props.id)
 }
 // Removed while Web MIDI was being enabled: onUnmounted will never run.

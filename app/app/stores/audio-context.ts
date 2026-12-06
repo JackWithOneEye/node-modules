@@ -4,7 +4,7 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
   const state = ref<AudioContextState>('closed')
   /** A suspend/resume in flight; further toggles wait for it instead of racing it. */
   let transition: Promise<void> | null = null
-  const moduleRegistry = ref<Map<ModuleId, ModuleRegistration>>(new Map())
+  const moduleRegistry = ref<Map<string, ModuleRegistration>>(new Map())
 
   function syncState(this: AudioContext) {
     if (this === audioContext.value) {
@@ -42,11 +42,11 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
   }
 
   function suspend() {
-    return enqueue(doSuspend)
+    return enqueue(() => transitionTo('suspended'))
   }
 
   function resume() {
-    return enqueue(doResume)
+    return enqueue(() => transitionTo('running'))
   }
 
   /** Runs `fn` after the transition in flight, even if that one failed. */
@@ -63,31 +63,14 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
     return t
   }
 
-  async function doSuspend() {
-    if (audioContext.value!.state === 'closed' || audioContext.value!.state === 'suspended') {
+  async function transitionTo(target: 'suspended' | 'running') {
+    if (audioContext.value!.state === 'closed' || audioContext.value!.state === target) {
       return
     }
-
-    await audioContext.value!.suspend()
-    for (const { onSuspend } of moduleRegistry.value.values()) {
+    await (target === 'suspended' ? audioContext.value!.suspend() : audioContext.value!.resume())
+    for (const { onSuspend, onResume } of moduleRegistry.value.values()) {
       try {
-        onSuspend?.()
-      }
-      catch (e) {
-        console.warn(e)
-      }
-    }
-    state.value = audioContext.value!.state
-  }
-
-  async function doResume() {
-    if (audioContext.value!.state === 'closed' || audioContext.value!.state === 'running') {
-      return
-    }
-    await audioContext.value!.resume()
-    for (const { onResume } of moduleRegistry.value.values()) {
-      try {
-        onResume?.()
+        (target === 'suspended' ? onSuspend : onResume)?.()
       }
       catch (e) {
         console.warn(e)
@@ -97,7 +80,7 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
   }
 
   function setParamValue(param: AudioParam, value: number, ramp: Ramp = 'none', rampTime = 0.5) {
-    internalSetParamValue(param, value, ramp ?? 'none', audioContext.value!.currentTime, rampTime)
+    internalSetParamValue(param, value, ramp, audioContext.value!.currentTime, rampTime)
   }
 
   function setMultipleParamValues(...args: Parameters<typeof setParamValue>[]) {
@@ -142,14 +125,14 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
     moduleRegistry.value.delete(id)
   }
 
-  function getSourceModuleAndTarget(sourceId: string, targetId: string, targetInputId: string) {
+  function getSourceAndTarget(sourceId: string, sourceOutputId: string, targetId: string, targetInputId: string) {
     const sourceModule = moduleRegistry.value.get(sourceId)
     if (!sourceModule) {
       console.warn(`Source module ${sourceId} not registered!`)
       return
     }
-    if (!sourceModule.sourceInterfaces) {
-      console.warn(`Source module ${sourceId} did not register source interfaces!`)
+    if (!sourceModule.getSource) {
+      console.warn(`Source module ${sourceId} did not register getSource()!`)
       return
     }
     const targetModule = moduleRegistry.value.get(targetId)
@@ -166,42 +149,47 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
       console.warn(`Target module ${targetId} has no target node or param for input Id ${targetInputId}!`)
       return
     }
+    const source = sourceModule.getSource(sourceOutputId)
+    if (!source) {
+      console.warn(`Source module ${sourceId} has no source node for output Id ${sourceOutputId}!`)
+      return
+    }
 
-    return [sourceModule, target] as const
+    return [source, target] as const
   }
 
   function connectModules(sourceId: string, sourceOutputId: string, targetId: string, targetInputId: string) {
-    const found = getSourceModuleAndTarget(sourceId, targetId, targetInputId)
+    const found = getSourceAndTarget(sourceId, sourceOutputId, targetId, targetInputId)
     if (!found) {
       return
     }
-    const [sourceModule, target] = found
+    const [source, target] = found
     if (target.type === 'audioNode') {
       console.log(`connect source module ${sourceId}[${sourceOutputId}] to target ${targetId}[${targetInputId}] (index ${target.inputIndex})`)
-      sourceModule.sourceInterfaces!.connect(sourceOutputId, target.node, target.inputIndex)
+      source.node.connect(target.node, source.outputIndex, target.inputIndex)
     }
     else {
       console.log(`connect source module ${sourceId}[${sourceOutputId}] to target param ${targetId}[${targetInputId}]`)
-      sourceModule.sourceInterfaces!.connect(sourceOutputId, target.param, 0)
+      source.node.connect(target.param, source.outputIndex)
     }
   }
 
   function disconnectModules(sourceId: string, sourceOutputId: string, targetId: string, targetInputId: string) {
-    const found = getSourceModuleAndTarget(sourceId, targetId, targetInputId)
+    const found = getSourceAndTarget(sourceId, sourceOutputId, targetId, targetInputId)
     if (!found) {
       return
     }
-    const [sourceModule, target] = found
+    const [source, target] = found
     // Web Audio throws when the connection does not exist; that must not abort
     // the editor change (e.g. a node removal) that triggered this disconnect.
     try {
       if (target.type === 'audioNode') {
         console.log(`disconnect source module ${sourceId}[${sourceOutputId}] from target ${targetId}[${targetInputId}] (index ${target.inputIndex})`)
-        sourceModule.sourceInterfaces!.disconnect(sourceOutputId, target.node, target.inputIndex)
+        source.node.disconnect(target.node, source.outputIndex, target.inputIndex)
       }
       else {
         console.log(`disconnect source module ${sourceId}[${sourceOutputId}] from target param ${targetId}[${targetInputId}]`)
-        sourceModule.sourceInterfaces!.disconnect(sourceOutputId, target.param, 0)
+        source.node.disconnect(target.param, source.outputIndex)
       }
     }
     catch (e) {
@@ -237,29 +225,19 @@ export const useAudioContextStore = defineStore('audioContextStore', () => {
   }
 })
 
-export interface SourceInterfaces {
-  connect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, targetIndex: number) => void
-  disconnect: (outputId: string, target: AudioNode | AudioWorkletNode | AudioParam, targetIndex: number) => void
-}
+export type Source = { node: AudioNode, outputIndex: number }
 
 export type Target = { type: 'audioNode', node: AudioNode | AudioWorkletNode, inputIndex: number } | { type: 'param', param: AudioParam }
-
-export interface GetTarget {
-  // (inputId: string): Target | undefined
-  [id: string]: Target
-}
 
 export type ModuleRegistration = {
   meta: {
     id: string
     type: string
   }
-  sourceInterfaces?: SourceInterfaces
-  getTarget?: GetTarget
+  getSource?: (outputId: string) => Source | undefined
+  getTarget?: Record<string, Target>
   onResume?: () => void
   onSuspend?: () => void
 }
-
-type ModuleId = string
 
 type Ramp = 'none' | 'lin' | 'exp' | 'pulse'

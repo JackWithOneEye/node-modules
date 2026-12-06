@@ -1,15 +1,9 @@
 <script lang="ts" setup>
-const props = defineProps<{ visible: boolean }>()
-const emit = defineEmits<{ 'update:visible': [value: boolean] }>()
+const visible = defineModel<boolean>('visible', { required: true })
 
 const store = useDataStore()
 const { confirm: showConfirm } = useConfirmModal()
 const toast = useToast()
-
-const visible = computed({
-  get: () => props.visible,
-  set: v => emit('update:visible', v),
-})
 
 // first fetch with no list in the store yet: show placeholder rows, not "No saved patches yet"
 const loading = ref(false)
@@ -20,7 +14,7 @@ async function open() {
   loading.value = false
 }
 
-watch(() => props.visible, (v) => {
+watch(visible, (v) => {
   if (v) open()
 })
 
@@ -29,10 +23,6 @@ async function openPatch(id: string) {
   // the patch page's route guard asks before discarding unsaved changes
   await navigateTo(`/patches/${id}`)
 }
-
-const sortedPatches = computed(() => {
-  return store.patches.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-})
 
 function formatDate(iso: string): string {
   if (!iso) {
@@ -56,12 +46,7 @@ function confirmDelete(patch: { id: string, name: string }) {
         toast.add({ color: 'error', title: 'Delete failed', description: `Could not delete "${patch.name}"`, duration: 5000 })
         return
       }
-      toast.add({
-        title: 'Deleted',
-        description: `Deleted "${patch.name}"`,
-        color: 'success',
-        duration: 3000,
-      })
+      toast.add({ title: 'Deleted', description: `Deleted "${patch.name}"`, color: 'success', duration: 3000 })
     },
   })
 }
@@ -98,13 +83,13 @@ function confirmDelete(patch: { id: string, name: string }) {
           </div>
         </template>
         <div
-          v-else-if="sortedPatches.length === 0"
+          v-else-if="store.sortedPatches.length === 0"
           class="p-4 text-center text-neutral-400"
         >
           No saved patches yet.
         </div>
         <div
-          v-for="(patch, i) in sortedPatches"
+          v-for="(patch, i) in store.sortedPatches"
           :key="patch.id"
           class="flex items-center justify-between p-3 cursor-pointer hover:bg-neutral-700 rounded-md"
           :class="{ 'border-t border-neutral-600': i > 0 }"

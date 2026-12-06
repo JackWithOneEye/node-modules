@@ -29,22 +29,7 @@ const targetPorts = [
 ] satisfies ModulePort[]
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        adsrNode.connect(target, 0)
-        return
-      }
-      adsrNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        adsrNode.disconnect(target, 0)
-        return
-      }
-      adsrNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: adsrNode, outputIndex: 0 }),
   getTarget: {
     trigger: { type: 'audioNode', node: adsrNode, inputIndex: 0 },
     retrigger: { type: 'audioNode', node: adsrNode, inputIndex: 1 },

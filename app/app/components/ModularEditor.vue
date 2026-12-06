@@ -33,19 +33,16 @@ function addStarterModule(type: string) {
   modulePreferences.recordModuleUsed(type)
 }
 
+// with no selection, `nodes: []` makes fitView fit every node
 function fitToSelection() {
-  const selectedIds: string[] = []
-  for (const n of getNodes.value) {
-    if (n.selected) {
-      selectedIds.push(n.id)
-    }
-  }
-  if (selectedIds.length === 0) {
-    fitView({ padding: 0.2 })
-    return
-  }
-  fitView({ nodes: selectedIds, padding: 0.2 })
+  fitView({ nodes: getNodes.value.filter(n => n.selected).map(n => n.id), padding: 0.2 })
 }
+
+const starterModules = [
+  { label: 'Add Oscillator', type: AudioModuleType.Oscillator },
+  { label: 'Add Gain', type: AudioModuleType.Gain },
+  { label: 'Add Destination', type: AudioModuleType.Destination },
+]
 
 const handleSignals = useHandleSignals()
 provide(HandleSignalsKey, handleSignals)
@@ -95,19 +92,8 @@ onEdgesChange((changes) => {
 // register and would otherwise block wiring and dirty tracking forever.
 const loadedNodeIds = new Set(initialData.nodes.map(n => n.id))
 const { stop } = watch(() => audioCtxStore.registeredCount, () => {
-  const requiredIds = new Set<string>()
-  for (const { source, target } of edges.value) {
-    requiredIds.add(source)
-    requiredIds.add(target)
-  }
-  for (const id of requiredIds) {
-    if (!loadedNodeIds.has(id)) {
-      requiredIds.delete(id)
-    }
-  }
-
-  const allRegistered = requiredIds.size === 0 || requiredIds.values().every(id => audioCtxStore.isRegistered(id))
-  if (!allRegistered) {
+  const requiredIds = new Set(edges.value.flatMap<string>(e => [e.source, e.target]).filter(id => loadedNodeIds.has(id)))
+  if (!requiredIds.values().every(id => audioCtxStore.isRegistered(id))) {
     return
   }
 
@@ -301,25 +287,13 @@ const { onDragOver, onDrop, onDragLeave, isDragOver } = useDnDModule()
         </p>
         <div class="flex gap-3 justify-center mt-4 pointer-events-auto">
           <UButton
-            label="Add Oscillator"
+            v-for="m in starterModules"
+            :key="m.type"
+            :label="m.label"
             size="sm"
             variant="outline"
             color="neutral"
-            @click="addStarterModule(AudioModuleType.Oscillator)"
-          />
-          <UButton
-            label="Add Gain"
-            size="sm"
-            variant="outline"
-            color="neutral"
-            @click="addStarterModule(AudioModuleType.Gain)"
-          />
-          <UButton
-            label="Add Destination"
-            size="sm"
-            variant="outline"
-            color="neutral"
-            @click="addStarterModule(AudioModuleType.Destination)"
+            @click="addStarterModule(m.type)"
           />
         </div>
       </div>

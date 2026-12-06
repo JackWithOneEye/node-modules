@@ -1,13 +1,7 @@
 import { Input, WebMidi, type PortEvent } from 'webmidi'
 
 export const useMidiStore = defineStore('midiStore', () => {
-  const lut: number[] = []
-  for (let note = 0; note < 128; note++) {
-    lut.push(
-      Math.round(Math.pow(2, (note - 69) / 12) * 440 * 100) * 0.01,
-    )
-  }
-  const midiNote2FreqLUT = readonly(lut)
+  const midiNote2FreqLUT = readonly(Array.from({ length: 128 }, (_, note) => Math.round(Math.pow(2, (note - 69) / 12) * 440 * 100) * 0.01))
 
   const midiInputs = ref([...WebMidi.inputs])
   /** Why Web MIDI could not be enabled (unsupported browser, permission denied), if it failed. */

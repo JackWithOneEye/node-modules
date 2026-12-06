@@ -56,22 +56,7 @@ onMounted(() => {
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        compressorNode.connect(target, 0)
-        return
-      }
-      compressorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        compressorNode.disconnect(target, 0)
-        return
-      }
-      compressorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: compressorNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', inputIndex: 0, node: compressorNode },
     threshold: { type: 'param', param: compressorNode.threshold },

@@ -44,31 +44,11 @@ const knobs = reactive(([
   value: useAudioParam(knob.name, props[knob.name], value => setParamValue(ampNode[knob.name], value))[0],
 })))
 
-const bright = ref(props.bright)
-const { updateNodeData } = useVueFlow()
-watch(bright, (curr) => {
-  setParamValue(ampNode.bright, curr ? 1 : 0)
-  updateNodeData<AmpModuleProps>(props.id, { bright: curr })
-})
+const bright = useParam('bright', props.bright, curr => setParamValue(ampNode.bright, curr ? 1 : 0))
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        ampNode.connect(target, 0)
-        return
-      }
-      ampNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        ampNode.disconnect(target, 0)
-        return
-      }
-      ampNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: ampNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: ampNode, inputIndex: 0 },
     gain: { type: 'param', param: ampNode.gain },

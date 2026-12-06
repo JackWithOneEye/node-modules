@@ -175,36 +175,22 @@ export const moduleOptions = [
  * Flat list of every available module, derived from `moduleOptions`.
  * Used by the quick-add command palette and any module-search UI.
  */
-export const moduleCatalog: ModuleCatalogEntry[] = []
-const moduleCatalogByType = new Map<string, ModuleCatalogEntry>()
-for (const group of moduleOptions.flat()) {
-  for (const item of group.items) {
-    const entry: ModuleCatalogEntry = {
-      type: item.type,
-      label: item.label,
-      icon: item.icon,
-      category: group.label,
-      description: MODULE_DESCRIPTIONS[item.type].description,
-      keywords: MODULE_DESCRIPTIONS[item.type].keywords,
-    }
-    moduleCatalog.push(entry)
-    moduleCatalogByType.set(entry.type, entry)
-  }
-}
+export const moduleCatalog: ModuleCatalogEntry[] = moduleOptions.flat().flatMap(group => group.items.map(item => ({
+  type: item.type,
+  label: item.label,
+  icon: item.icon,
+  category: group.label,
+  description: MODULE_DESCRIPTIONS[item.type].description,
+  keywords: MODULE_DESCRIPTIONS[item.type].keywords,
+})))
+const moduleCatalogByType = new Map(moduleCatalog.map(entry => [entry.type, entry]))
 
 export function getModuleCatalogEntry(type: string): ModuleCatalogEntry | undefined {
   return moduleCatalogByType.get(type)
 }
 
-/** Ordered list of category names derived from `moduleOptions`. */
-export const moduleCategories: string[] = []
-const seenCategories = new Set<string>()
-for (const group of moduleOptions.flat()) {
-  if (!seenCategories.has(group.label)) {
-    seenCategories.add(group.label)
-    moduleCategories.push(group.label)
-  }
-}
+/** Ordered list of category names derived from `moduleOptions` (group labels are unique). */
+export const moduleCategories: string[] = moduleOptions.flat().map(group => group.label)
 
 /**
  * Ranked search over the module catalog.
@@ -244,31 +230,25 @@ export function searchModuleCatalog(query: string, category?: string): ModuleCat
 
     let score = 0
 
-    // 100 – exact label match
     if (label === q) {
       score = 100
     }
-    // 80 – label starts with query
     else if (label.startsWith(q)) {
       score = 80
     }
-    // 60 – a word in the label starts with query (e.g. "fi" → "Multi Filter")
+    // e.g. "fi" → "Multi Filter"
     else if (label.split(/\s+/).some(word => word.startsWith(q))) {
       score = 60
     }
-    // 40 – label contains query anywhere
     else if (label.includes(q)) {
       score = 40
     }
-    // 20 – keyword match
     else if (keywords.some(k => k.includes(q))) {
       score = 20
     }
-    // 10 – category match
     else if (cat.includes(q)) {
       score = 10
     }
-    // 5 – description match
     else if (description.includes(q)) {
       score = 5
     }
@@ -278,7 +258,6 @@ export function searchModuleCatalog(query: string, category?: string): ModuleCat
     }
   }
 
-  // Sort: higher score first, then shorter label, then alphabetical
   hits.sort((a, b) => b.score - a.score || a.entry.label.length - b.entry.label.length || a.entry.label.localeCompare(b.entry.label))
 
   return hits.map(h => h.entry)

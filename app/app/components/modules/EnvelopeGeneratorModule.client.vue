@@ -28,13 +28,7 @@ const envelopeGeneratorNode = new EnvelopeGeneratorWorkletNode(getAudioContext()
   applyVelocity: props.applyVelocity ? 1 : 0,
 })
 
-const applyVelocity = ref(props.applyVelocity)
-const { updateNodeData } = useVueFlow()
-
-watch(applyVelocity, (curr) => {
-  setParamValue(envelopeGeneratorNode.applyVelocity, curr ? 1 : 0)
-  updateNodeData<EnvelopeGeneratorModuleProps>(props.id, { applyVelocity: curr })
-})
+const applyVelocity = useParam('applyVelocity', props.applyVelocity, curr => setParamValue(envelopeGeneratorNode.applyVelocity, curr ? 1 : 0))
 
 const sourcePorts = [
   { id: 'output', label: 'out', signal: 'cv' },
@@ -46,22 +40,7 @@ const targetPorts = [
 ] satisfies ModulePort[]
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        envelopeGeneratorNode.connect(target, 0)
-        return
-      }
-      envelopeGeneratorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        envelopeGeneratorNode.disconnect(target, 0)
-        return
-      }
-      envelopeGeneratorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: envelopeGeneratorNode, outputIndex: 0 }),
   getTarget: {
     trigger: { type: 'audioNode', node: envelopeGeneratorNode, inputIndex: 0 },
     retrigger: { type: 'audioNode', node: envelopeGeneratorNode, inputIndex: 1 },

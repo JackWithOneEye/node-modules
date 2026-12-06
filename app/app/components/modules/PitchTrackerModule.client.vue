@@ -26,22 +26,7 @@ const targetPorts = [
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        pitchTrackerNode.connect(target)
-        return
-      }
-      pitchTrackerNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        pitchTrackerNode.disconnect(target)
-        return
-      }
-      pitchTrackerNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: pitchTrackerNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: pitchTrackerNode, inputIndex: 0 },
     harmonicThreshold: { type: 'param', param: pitchTrackerNode.harmonicThreshold },
@@ -77,7 +62,6 @@ onUnmounted(() => {
           :min="0.01"
           :max="1.0"
           :step="0.01"
-          unit=""
           @on-change="value => setParamValue(pitchTrackerNode.harmonicThreshold, value)"
         />
       </WithHandle>

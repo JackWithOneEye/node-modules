@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<NoiseModuleProps>(), {
 
 const { getAudioContext, registerModule, setParamValue, unregisterModule } = useAudioContextStore()
 const noiseGeneratorNode = new NoiseGeneratorWorkletNode(getAudioContext(), { noiseType: props.noiseType })
-const noiseType = useOptionParam('noiseType', props.noiseType, value => setParamValue(noiseGeneratorNode.noiseType, value))
+const noiseType = useParam('noiseType', props.noiseType, value => setParamValue(noiseGeneratorNode.noiseType, value))
 const noiseTypeOptLabels = {
   [NoiseType.White]: 'white',
   [NoiseType.Brownian]: 'brownian',
@@ -20,22 +20,7 @@ const noiseTypeOptLabels = {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        noiseGeneratorNode.connect(target, 0)
-        return
-      }
-      noiseGeneratorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        noiseGeneratorNode.disconnect(target, 0)
-        return
-      }
-      noiseGeneratorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: noiseGeneratorNode, outputIndex: 0 }),
   onSuspend: () => noiseGeneratorNode.reset(),
 })
 

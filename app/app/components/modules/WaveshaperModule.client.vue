@@ -23,7 +23,7 @@ const waveshaperNode = new WaveShaperNode(getAudioContext(), {
   curve: waveshaperTables[props.waveshaper][props.modifier],
   oversample: '4x',
 })
-const waveshaper = useOptionParam('waveshaper', props.waveshaper, (value) => {
+const waveshaper = useParam('waveshaper', props.waveshaper, (value) => {
   waveshaperNode.curve = waveshaperTables[value][modifier.value] as Float32Array<ArrayBuffer>
 })
 const waveshaperOptions = [
@@ -38,22 +38,7 @@ const [modifier] = useAudioParam('modifier', props.modifier, (value) => {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        waveshaperNode.connect(target, 0)
-        return
-      }
-      waveshaperNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        waveshaperNode.disconnect(target, 0)
-        return
-      }
-      waveshaperNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: waveshaperNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: waveshaperNode, inputIndex: 0 },
   },
@@ -127,12 +112,7 @@ function onWindowResize() {
   drawCurve()
 }
 
-watch([waveshaper, modifier], () => {
-  cancelAnimationFrame(raf)
-  raf = requestAnimationFrame(drawCurve)
-})
-
-watch(() => themeStore.accent, () => {
+watch([waveshaper, modifier, () => themeStore.accent], () => {
   cancelAnimationFrame(raf)
   raf = requestAnimationFrame(drawCurve)
 })

@@ -36,37 +36,17 @@ const results = computed<ModuleCatalogEntry[]>(() => {
   return searchModuleCatalog(query.value, cat)
 })
 
-const favoriteEntries = computed<ModuleCatalogEntry[]>(() => {
-  const entries: ModuleCatalogEntry[] = []
-  for (const type of prefs.favoriteTypes) {
-    const entry = getModuleCatalogEntry(type)
-    if (entry) {
-      entries.push(entry)
-    }
-  }
-  return entries
-})
-
-const recentEntries = computed<ModuleCatalogEntry[]>(() => {
-  const entries: ModuleCatalogEntry[] = []
-  for (const type of prefs.recentTypes) {
-    const entry = getModuleCatalogEntry(type)
-    if (entry) {
-      entries.push(entry)
-    }
-  }
-  return entries
-})
+function catalogEntries(types: string[]) {
+  return types.map(t => getModuleCatalogEntry(t)).filter((e): e is ModuleCatalogEntry => !!e)
+}
+const favoriteEntries = computed(() => catalogEntries(prefs.favoriteTypes))
+const recentEntries = computed(() => catalogEntries(prefs.recentTypes))
 
 watch(results, () => {
   activeIndex.value = 0
 })
 
 const { addModuleAtViewportCenter } = useAddModule()
-
-function open() {
-  openQuickAdd()
-}
 
 // every way of opening (shortcut or toolbar button) starts a fresh search
 watch(visible, (v) => {
@@ -77,23 +57,14 @@ watch(visible, (v) => {
   activeIndex.value = 0
   activeCategory.value = 'All'
   nextTick(() => {
-    const el = inputRef.value?.inputRef as HTMLInputElement | undefined
-    el?.focus()
+    inputRef.value?.inputRef?.focus()
   })
 }, { immediate: true })
-
-function onDialogClose() {
-  close()
-}
 
 function insert(entry: ModuleCatalogEntry) {
   addModuleAtViewportCenter(entry.type)
   prefs.recordModuleUsed(entry.type)
   close()
-}
-
-function toggleFavorite(entry: ModuleCatalogEntry) {
-  prefs.toggleFavorite(entry.type)
 }
 
 function move(delta: number) {
@@ -108,27 +79,11 @@ function move(delta: number) {
   })
 }
 
-function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false
-  }
-  if (target.isContentEditable) {
-    return true
-  }
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
-}
-
 function onGlobalKeydown(e: KeyboardEvent) {
   // Cmd/Ctrl + K always toggles the palette.
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    if (visible.value) {
-      close()
-    }
-    else {
-      open()
-    }
+    visible.value = !visible.value
     return
   }
 
@@ -167,7 +122,7 @@ function onGlobalKeydown(e: KeyboardEvent) {
 
   if (e.key === 'a' || e.key === 'A' || e.key === '/') {
     e.preventDefault()
-    open()
+    openQuickAdd()
   }
 }
 
@@ -185,7 +140,6 @@ onBeforeUnmount(() => {
   <UModal
     v-model:open="visible"
     :close="false"
-    @update:open="(v: boolean) => !v && onDialogClose()"
   >
     <template #body>
       <div class="flex flex-col h-128 max-h-[85vh]">
@@ -252,7 +206,7 @@ onBeforeUnmount(() => {
                 name="ph:star-fill"
                 class="text-amber-400 text-[0.75rem] ml-0.5"
                 title="Unfavorite"
-                @click.stop="toggleFavorite(entry)"
+                @click.stop="prefs.toggleFavorite(entry.type)"
               />
             </UButton>
           </div>
@@ -333,7 +287,7 @@ onBeforeUnmount(() => {
                 size="xs"
                 class="text-white/30 hover:text-amber-400 px-0.5"
                 :title="prefs.isFavorite(entry.type) ? 'Unfavorite' : 'Favorite'"
-                @click.stop="toggleFavorite(entry)"
+                @click.stop="prefs.toggleFavorite(entry.type)"
               >
                 <UIcon
                   :name="prefs.isFavorite(entry.type) ? 'ph:star-fill' : 'ph:star'"

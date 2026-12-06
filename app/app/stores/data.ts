@@ -1,22 +1,5 @@
 import type { Node, Edge, ViewportTransform } from '@vue-flow/core'
 
-interface PatchSummary {
-  id: string
-  name: string
-  updatedAt: string
-}
-
-interface PatchApiResponse {
-  id: string
-  name: string
-  nodes: Node[]
-  edges: Edge[]
-  viewport?: ViewportTransform
-  version: number
-  createdAt: string
-  updatedAt: string
-}
-
 const EDGE_COORDINATE_KEYS = new Set(['sourceX', 'sourceY', 'targetX', 'targetY'])
 
 export type ImportData = { nodes: Node[], edges: Edge[], viewport?: ViewportTransform }
@@ -49,7 +32,8 @@ export const useDataStore = defineStore('data', () => {
 
   const currentPatchId = ref<string | null>(null)
   const currentPatchName = ref('New patch')
-  const patches = ref<PatchSummary[]>([])
+  const patches = ref<{ id: string, name: string, updatedAt: string }[]>([])
+  const sortedPatches = computed(() => patches.value.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)))
   const saveStatus = shallowRef<SaveStatus>({ kind: 'untracked' })
   /** What the toolbar shows; an untracked (loading) patch counts as saved. */
   const saveState = computed(() => saveStatus.value.kind === 'untracked' ? 'saved' : saveStatus.value.kind)
@@ -60,11 +44,15 @@ export const useDataStore = defineStore('data', () => {
   })
   const pendingImportData = ref<ImportData | null>(null)
 
+  function patchBody(name: string, obj: ImportData) {
+    return { name, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport }
+  }
+
   function hashOf(name: string, obj: ImportData): string {
     // Edge endpoint coordinates are derived from rendered handle positions and
     // get re-measured after load; they are not part of the patch state.
     return JSON.stringify(
-      { name, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport },
+      patchBody(name, obj),
       (key, value) => {
         if (EDGE_COORDINATE_KEYS.has(key)) {
           return undefined
@@ -139,7 +127,7 @@ export const useDataStore = defineStore('data', () => {
 
   async function fetchPatchList() {
     try {
-      patches.value = await $fetch<PatchSummary[]>('/api/patches')
+      patches.value = await $fetch('/api/patches')
     }
     catch {
       patches.value = []
@@ -155,19 +143,14 @@ export const useDataStore = defineStore('data', () => {
     const obj = toObject()
     const sentHash = hashOf(currentPatchName.value, obj)
     try {
-      if (currentPatchId.value === 'new') {
-        const created = await $fetch<PatchApiResponse>('/api/patches', {
-          method: 'post',
-          body: { name: currentPatchName.value, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport },
-        })
-        currentPatchId.value = created.id
-        navigateToUrl = `/patches/${created.id}`
-      }
-      else {
-        await $fetch<PatchApiResponse>(`/api/patches/${currentPatchId.value}`, {
-          method: 'post',
-          body: { name: currentPatchName.value, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport },
-        })
+      const isNew = currentPatchId.value === 'new'
+      const res = await $fetch<{ id: string }>(isNew ? '/api/patches' : `/api/patches/${currentPatchId.value}`, {
+        method: 'post',
+        body: patchBody(currentPatchName.value, obj),
+      })
+      if (isNew) {
+        currentPatchId.value = res.id
+        navigateToUrl = `/patches/${res.id}`
       }
       saveSucceeded(sentHash)
       await fetchPatchList()
@@ -188,10 +171,7 @@ export const useDataStore = defineStore('data', () => {
     try {
       const obj = toObject()
       const sentHash = hashOf(name, obj)
-      const created = await $fetch<PatchApiResponse>('/api/patches', {
-        method: 'post',
-        body: { name, nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport },
-      })
+      const created = await $fetch('/api/patches', { method: 'post', body: patchBody(name, obj) })
       currentPatchId.value = created.id
       currentPatchName.value = name
       saveSucceeded(sentHash)
@@ -204,24 +184,17 @@ export const useDataStore = defineStore('data', () => {
     }
   }
 
-  function resetForNewPatch() {
-    currentPatchId.value = 'new'
+  /** `null`: nothing is open (loading another patch, or it was not found / deleted). */
+  function resetPatch(id: 'new' | null) {
+    currentPatchId.value = id
     currentPatchName.value = 'New patch'
     nodes.value = []
     edges.value = []
     pendingImportData.value = null
     patchLoadStarted()
   }
-
-  /** Nothing is open (loading another patch, or it was not found / deleted). */
-  function closePatch() {
-    currentPatchId.value = null
-    currentPatchName.value = 'New patch'
-    nodes.value = []
-    edges.value = []
-    pendingImportData.value = null
-    patchLoadStarted()
-  }
+  const resetForNewPatch = () => resetPatch('new')
+  const closePatch = () => resetPatch(null)
 
   async function newPatch() {
     resetForNewPatch()
@@ -232,14 +205,7 @@ export const useDataStore = defineStore('data', () => {
     if (!currentPatchId.value) {
       return
     }
-    const obj = toObject()
-    const data = {
-      version: 1,
-      name: currentPatchName.value,
-      nodes: obj.nodes,
-      edges: obj.edges,
-      viewport: obj.viewport,
-    }
+    const data = { version: 1, ...patchBody(currentPatchName.value, toObject()) }
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -261,9 +227,17 @@ export const useDataStore = defineStore('data', () => {
     if (parsed.version !== 1 || !Array.isArray(parsed.nodes) || !Array.isArray(parsed.edges)) {
       throw new Error('Invalid patch file format')
     }
-    pendingImportData.value = { nodes: parsed.nodes as Node[], edges: parsed.edges as Edge[], viewport: parsed.viewport as ViewportTransform | undefined }
+    await openUnsaved(
+      { nodes: parsed.nodes as Node[], edges: parsed.edges as Edge[], viewport: parsed.viewport as ViewportTransform | undefined },
+      (parsed.name as string) ?? 'Imported Patch',
+    )
+  }
+
+  /** Opens in-memory content (imported or copied) as a new, unsaved patch. */
+  async function openUnsaved(data: ImportData, name: string) {
+    pendingImportData.value = data
     currentPatchId.value = 'new'
-    currentPatchName.value = (parsed.name as string) ?? 'Imported Patch'
+    currentPatchName.value = name
     patchLoadStarted(true)
     await navigateTo('/patches/new', { replace: true })
   }
@@ -282,19 +256,15 @@ export const useDataStore = defineStore('data', () => {
     if (!currentPatchId.value) {
       return
     }
-    const newName = `Copy of ${currentPatchName.value}`
     const obj = toObject()
-    pendingImportData.value = { nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport }
-    currentPatchId.value = 'new'
-    currentPatchName.value = newName
-    patchLoadStarted(true)
-    await navigateTo('/patches/new', { replace: true })
+    await openUnsaved({ nodes: obj.nodes, edges: obj.edges, viewport: obj.viewport }, `Copy of ${currentPatchName.value}`)
   }
 
   return {
     currentPatchId,
     currentPatchName,
     patches,
+    sortedPatches,
     dirty,
     saveState,
     fetchPatchList,

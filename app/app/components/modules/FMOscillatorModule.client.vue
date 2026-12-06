@@ -22,22 +22,7 @@ const [pitchShift] = useAudioParam('pitchShift', props.pitchShift, value => setP
 
 registerModule(id, {
   meta: { id, type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        fmOscillatorNode.connect(target, 0)
-        return
-      }
-      fmOscillatorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        fmOscillatorNode.disconnect(target, 0)
-        return
-      }
-      fmOscillatorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: fmOscillatorNode, outputIndex: 0 }),
   getTarget: {
     frequency: { type: 'param', param: fmOscillatorNode.frequency },
     phaseShift: { type: 'param', param: fmOscillatorNode.phaseShift },
@@ -83,7 +68,6 @@ onUnmounted(() => {
           :size="60"
           :min="-24"
           :max="24"
-          :step="1"
         />
       </div>
       <ModulePortRail

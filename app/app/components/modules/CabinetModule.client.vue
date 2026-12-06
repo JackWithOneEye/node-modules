@@ -57,29 +57,14 @@ async function loadImpulseResponse(name: CabinetImpulseResponse) {
   }
 }
 
-const impulseResponse = useOptionParam('impulseResponse', props.impulseResponse, loadImpulseResponse)
+const impulseResponse = useParam('impulseResponse', props.impulseResponse, loadImpulseResponse)
 loadImpulseResponse(impulseResponse.value)
 
 const level = useGainParam('level', props.level, value => store.setParamValue(levelNode.gain, value, 'exp', 0.05))
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        levelNode.connect(target, 0)
-        return
-      }
-      levelNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        levelNode.disconnect(target, 0)
-        return
-      }
-      levelNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: levelNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', inputIndex: 0, node: convolverNode },
     level: { type: 'param', param: levelNode.gain },

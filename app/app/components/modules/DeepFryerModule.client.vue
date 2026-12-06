@@ -41,22 +41,7 @@ const fftSize = (v: number) => String(2 ** v)
 
 registerModule(id, {
   meta: { id, type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        deepFryerNode.connect(target, 0)
-        return
-      }
-      deepFryerNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        deepFryerNode.disconnect(target, 0)
-        return
-      }
-      deepFryerNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: deepFryerNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: deepFryerNode, inputIndex: 0 },
     dryWetMix: { type: 'param', param: deepFryerNode.dryWetMix },

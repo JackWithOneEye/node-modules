@@ -10,17 +10,7 @@ export type ModulePortRowProps = {
 
 const props = defineProps<ModulePortRowProps>()
 
-const gridTemplate = computed(() => {
-  const cols: string[] = []
-  if (props.input) {
-    cols.push('8px')
-  }
-  cols.push('minmax(0,1fr)')
-  if (props.output) {
-    cols.push('8px')
-  }
-  return cols.join(' ')
-})
+const gridTemplate = computed(() => `${props.input ? '8px ' : ''}minmax(0,1fr)${props.output ? ' 8px' : ''}`)
 </script>
 
 <template>

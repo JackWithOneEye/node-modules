@@ -8,7 +8,7 @@ export type PatchSummary = {
 }
 
 export default defineEventHandler(async () => {
-  const dir = join(process.env.DATA_STORE_DIRECTORY!, 'patches')
+  const dir = patchesDir()
   let entries: string[]
   try {
     entries = await readdir(dir)

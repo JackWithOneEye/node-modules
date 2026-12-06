@@ -45,13 +45,13 @@ const [stretch] = useAudioParam('stretch', props.stretch, value => setParamValue
 const [shimmer] = useAudioParam('shimmer', props.shimmer, value => setParamValue(graindrNode.shimmer, value, 'lin'), pctConv)
 const [feedback] = useAudioParam('feedback', props.feedback, value => setParamValue(graindrNode.feedback, value, 'lin'), pctConv)
 const { scaled: hiCutScaled, hz: hiCutHz, controlRange: hiCutControlRange } = useFrequencyParam('hiCut', props.hiCut, 20, 10, value => setParamValue(graindrNode.hiCut, value))
-const playbackDirection = useOptionParam('playbackDirection', props.playbackDirection, value => setParamValue(graindrNode.playbackDirection, value))
+const playbackDirection = useParam('playbackDirection', props.playbackDirection, value => setParamValue(graindrNode.playbackDirection, value))
 const playbackOptLabels = {
   [Direction.Forward]: 'fwd',
   [Direction.Reverse]: 'rev',
   [Direction.Alternate]: 'alt',
 } as const
-const toneType = useOptionParam('toneType', props.toneType, value => setParamValue(graindrNode.toneType, value))
+const toneType = useParam('toneType', props.toneType, value => setParamValue(graindrNode.toneType, value))
 const toneOptLabels = {
   [ToneType.Digital]: 'digi',
   [ToneType.Tape]: 'tape',
@@ -59,22 +59,7 @@ const toneOptLabels = {
 
 registerModule(id, {
   meta: { id, type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        graindrNode.connect(target, 0)
-        return
-      }
-      graindrNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        graindrNode.disconnect(target, 0)
-        return
-      }
-      graindrNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: graindrNode, outputIndex: 0 }),
   getTarget: {
     input: { type: 'audioNode', node: graindrNode, inputIndex: 0 },
     dryWetMix: { type: 'param', param: graindrNode.dryWetMix },

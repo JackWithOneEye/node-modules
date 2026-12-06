@@ -32,7 +32,6 @@ const decimals = (String(props.step).split('.')[1] ?? '').length
       v-model="paramRef"
       :label="label"
       :center-label="centerLabel"
-      :size="60"
       :min="min"
       :max="max"
       :step="step"

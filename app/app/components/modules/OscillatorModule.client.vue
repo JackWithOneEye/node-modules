@@ -33,8 +33,6 @@ const [detune] = useAudioParam('detune', props.detune, value => store.setParamVa
 const waveforms = ['sine', 'triangle', 'sawtooth', 'square'] as const
 const waveformIndex = ref(waveforms.indexOf(props.waveform) as 0 | 1 | 2 | 3)
 
-const frequencyEnabled = ref(props.frequencyEnabled)
-
 const store = useAudioContextStore()
 const oscillatorNode = new OscillatorNode(store.getAudioContext(), {
   frequency: props.frequencyEnabled ? props.frequency : 0,
@@ -56,35 +54,19 @@ watch(waveformIndex, (waveform, oldWaveform) => {
   updateNodeData<OscillatorModuleProps>(props.id, { waveform: waveforms[waveform] })
 })
 
-watch(frequencyEnabled, (curr, prev) => {
-  if (!curr && prev) {
+const frequencyEnabled = useParam('frequencyEnabled', props.frequencyEnabled, (curr) => {
+  if (!curr) {
     store.setParamValue(oscillatorNode.frequency, 0, 'lin')
   }
-  else if (curr && !prev) {
+  else {
     // an exponential ramp cannot start at 0 Hz: it would hold 0 until its end
     store.setParamValue(oscillatorNode.frequency, frequencyHz.value)
   }
-  updateNodeData<OscillatorModuleProps>(props.id, { frequencyEnabled: curr })
 })
 
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        oscillatorNode.connect(target, 0)
-        return
-      }
-      oscillatorNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        oscillatorNode.disconnect(target, 0)
-        return
-      }
-      oscillatorNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: oscillatorNode, outputIndex: 0 }),
   getTarget: {
     frequency: { type: 'param', param: oscillatorNode.frequency },
     detune: { type: 'param', param: oscillatorNode.detune },

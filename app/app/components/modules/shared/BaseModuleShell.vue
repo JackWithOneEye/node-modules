@@ -10,7 +10,7 @@ export type BaseModuleShellProps = {
 
 const props = defineProps<BaseModuleShellProps>()
 
-const { getNodes, updateNodeData } = useVueFlow()
+const { findNode, updateNodeData } = useVueFlow()
 const { commit: historyCommit } = useEditorHistory()
 const { duplicateNode, deleteNode, disconnectAll } = useEditorActions()
 
@@ -21,30 +21,13 @@ const moduleLabel = computed(() => moduleEntry.value?.label ?? props.type)
 const moduleIcon = computed(() => moduleEntry.value?.icon ?? 'ph:package')
 
 const isEditing = ref(false)
-const isSelected = computed(() => {
-  for (const n of getNodes.value) {
-    if (n.id === props.id) {
-      return n.selected
-    }
-  }
-  return false
-})
-
-function onRename() {
-  isEditing.value = true
-}
+const isSelected = computed(() => findNode(props.id)?.selected ?? false)
 
 function onTitleCommit(title: string) {
-  for (const n of getNodes.value) {
-    if (n.id === props.id) {
-      updateNodeData(n.id, { title })
-      historyCommit()
-    }
+  if (findNode(props.id)) {
+    updateNodeData(props.id, { title })
+    historyCommit()
   }
-}
-
-function onEditingDone() {
-  isEditing.value = false
 }
 </script>
 
@@ -65,7 +48,7 @@ function onEditingDone() {
         class="flex items-center gap-1 rounded-md border border-neutral-400 bg-neutral-900/90 px-1.5 py-1 shadow-lg backdrop-blur-sm"
       >
         <ModuleActionBar
-          @rename="onRename"
+          @rename="isEditing = true"
           @duplicate="duplicateNode(id)"
           @delete="deleteNode(id)"
           @disconnect-all="disconnectAll(id)"
@@ -85,7 +68,7 @@ function onEditingDone() {
         :active="isEditing"
         class="flex-1 min-w-0 text-xs text-white truncate"
         @commit="onTitleCommit"
-        @done="onEditingDone"
+        @done="isEditing = false"
       />
     </header>
 

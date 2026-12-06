@@ -18,22 +18,7 @@ const [offset] = useAudioParam('offset', props.offset, value => setParamValue(co
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        constantSourceNode.connect(target, 0)
-        return
-      }
-      constantSourceNode.connect(target, 0, targetIndex)
-    },
-    disconnect: (_, target, targetIndex) => {
-      if (target instanceof AudioParam) {
-        constantSourceNode.disconnect(target, 0)
-        return
-      }
-      constantSourceNode.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: () => ({ node: constantSourceNode, outputIndex: 0 }),
 })
 
 onUnmounted(() => {

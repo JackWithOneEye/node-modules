@@ -71,13 +71,8 @@ function finishApply() {
 }
 
 function snapshotEqual(a: Snapshot, b: Snapshot): boolean {
-  if (a.nodes.length !== b.nodes.length) {
-    return false
-  }
-  if (a.edges.length !== b.edges.length) {
-    return false
-  }
-  return JSON.stringify(a) === JSON.stringify(b)
+  return a.nodes.length === b.nodes.length && a.edges.length === b.edges.length
+    && JSON.stringify(a) === JSON.stringify(b)
 }
 
 function takeSnapshot(getNodes: () => Node[], getEdges: () => Edge[]): Snapshot {
@@ -118,10 +113,7 @@ function edgeKey(e: Pick<Edge, 'source' | 'target' | 'sourceHandle' | 'targetHan
 /** Schedule a snapshot commit on the next tick to coalesce burst events. */
 let commitScheduled = false
 function commit() {
-  if (!idleFlow()) {
-    return
-  }
-  if (commitScheduled) {
+  if (!idleFlow() || commitScheduled) {
     return
   }
   commitScheduled = true
@@ -151,16 +143,9 @@ function commit() {
 function applySnapshot(flow: AttachedFlow, snap: Snapshot) {
   phase.value = { kind: 'applying', flow, cancel: null }
 
-  const targetKeys = new Set<string>()
-  const snapEdges: Edge[] = []
-  for (const e of snap.edges) {
-    targetKeys.add(edgeKey(e))
-    snapEdges.push(clone(e))
-  }
-  const snapNodes: Node[] = []
-  for (const n of snap.nodes) {
-    snapNodes.push(clone(n))
-  }
+  const targetKeys = new Set(snap.edges.map(edgeKey))
+  const snapEdges = snap.edges.map(e => clone(e))
+  const snapNodes = snap.nodes.map(n => clone(n))
 
   try {
     // Diff edges: edges that exist now but not in the target snapshot
@@ -225,21 +210,13 @@ function applySnapshot(flow: AttachedFlow, snap: Snapshot) {
   }
 }
 
-function undo() {
+function step(delta: -1 | 1) {
   const flow = idleFlow()
-  if (!flow || cursor.value <= 0) {
+  const next = cursor.value + delta
+  if (!flow || next < 0 || next >= stack.value.length) {
     return
   }
-  cursor.value--
-  applySnapshot(flow, stack.value[cursor.value] as Snapshot)
-}
-
-function redo() {
-  const flow = idleFlow()
-  if (!flow || cursor.value >= stack.value.length - 1) {
-    return
-  }
-  cursor.value++
+  cursor.value = next
   applySnapshot(flow, stack.value[cursor.value] as Snapshot)
 }
 
@@ -303,20 +280,14 @@ export function useEditorHistory() {
       // 'add' is committed explicitly by `useAddModule` after the
       // post-init position centering completes — otherwise the
       // snapshot would record the pre-centered position.
-      for (const c of changes) {
-        if (c.type === 'remove') {
-          commit()
-          break
-        }
+      if (changes.some(c => c.type === 'remove')) {
+        commit()
       }
     })
 
     const { off: offEdgesChange } = flow.onEdgesChange((changes) => {
-      for (const c of changes) {
-        if (c.type === 'add' || c.type === 'remove') {
-          commit()
-          break
-        }
+      if (changes.some(c => c.type === 'add' || c.type === 'remove')) {
+        commit()
       }
     })
 
@@ -328,8 +299,8 @@ export function useEditorHistory() {
   return {
     canUndo: computed(() => phase.value.kind === 'idle' && cursor.value > 0),
     canRedo: computed(() => phase.value.kind === 'idle' && cursor.value < stack.value.length - 1),
-    undo,
-    redo,
+    undo: () => step(-1),
+    redo: () => step(1),
     /** Schedule a snapshot commit on the next microtask (deduped). */
     commit,
     attach,

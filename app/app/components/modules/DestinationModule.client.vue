@@ -19,7 +19,6 @@ const gainNode = new GainNode(audioContext, { gain: props.muted ? MIN_GAIN : pro
 const destinationNode = audioContext.destination
 gainNode.connect(destinationNode)
 
-const muted = ref(props.muted)
 // while muted the knob only changes the level that unmuting restores
 const gain = useGainParam('gain', props.gain, (value) => {
   if (!muted.value) {
@@ -36,23 +35,17 @@ function toggleMute() {
 store.registerModule(props.id, {
   meta: { id: props.id, type: props.type },
   getTarget: {
-    input: {
-      type: 'audioNode',
-      inputIndex: 0,
-      node: gainNode,
-    },
+    input: { type: 'audioNode', inputIndex: 0, node: gainNode },
   },
 })
 
-const { updateNodeData } = useVueFlow()
-watch(muted, (curr, prev) => {
-  if (curr && !prev) {
+const muted = useParam('muted', props.muted, (curr) => {
+  if (curr) {
     store.setParamValue(gainNode.gain, MIN_GAIN, 'lin')
   }
-  else if (!curr && prev) {
+  else {
     store.setParamValue(gainNode.gain, dB2Gain(gain.value), 'exp')
   }
-  updateNodeData<DestinationModuleProps>(props.id, { muted: curr })
 })
 
 onUnmounted(() => {

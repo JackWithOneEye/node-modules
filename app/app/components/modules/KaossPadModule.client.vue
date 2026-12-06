@@ -145,24 +145,7 @@ const onPointerUp = () => {
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (sourceHandle, target, targetIndex) => {
-      const node = nodes[sourceHandle as 'x' | 'y']
-      if (target instanceof AudioParam) {
-        node.connect(target, 0)
-        return
-      }
-      node.connect(target, 0, targetIndex)
-    },
-    disconnect: (sourceHandle, target, targetIndex) => {
-      const node = nodes[sourceHandle as 'x' | 'y']
-      if (target instanceof AudioParam) {
-        node.disconnect(target, 0)
-        return
-      }
-      node.disconnect(target, 0, targetIndex)
-    },
-  },
+  getSource: id => (id === 'x' || id === 'y' ? { node: nodes[id], outputIndex: 0 } : undefined),
 })
 
 const abortCtrlr = new AbortController()
@@ -183,12 +166,7 @@ watch(
   { once: true },
 )
 
-watch([x, y], () => {
-  cancelAnimationFrame(raf)
-  raf = requestAnimationFrame(drawPad)
-})
-
-watch(() => themeStore.accent, () => {
+watch([x, y, () => themeStore.accent], () => {
   cancelAnimationFrame(raf)
   raf = requestAnimationFrame(drawPad)
 })

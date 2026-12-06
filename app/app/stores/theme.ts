@@ -1,6 +1,6 @@
 export type ThemeName = 'neutral' | 'amber' | 'emerald' | 'indigo'
 
-export interface ThemeDefinition {
+interface ThemeDefinition {
   label: string
   accent: string
   primary: Record<string, string>
@@ -79,10 +79,8 @@ const THEMES: Record<ThemeName, ThemeDefinition> = {
 
 const STORAGE_KEY = 'node-modules-theme'
 
+/** Only called client-side (`init` runs in `onMounted`). */
 function getInitialTheme(): ThemeName {
-  if (typeof window === 'undefined') {
-    return 'neutral'
-  }
   const stored = localStorage.getItem(STORAGE_KEY)
   if (stored && stored in THEMES) {
     return stored as ThemeName
@@ -126,7 +124,6 @@ export const useThemeStore = defineStore('themeStore', () => {
 
   return {
     currentTheme,
-    theme,
     accent,
     themes,
     setTheme,

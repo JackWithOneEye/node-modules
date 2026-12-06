@@ -28,24 +28,7 @@ const targetPorts = [
 
 registerModule(props.id, {
   meta: { id: props.id, type: props.type },
-  sourceInterfaces: {
-    connect: (outputId, target, targetIndex) => {
-      const outputIndex = outputId === 'modulation' ? 0 : 1
-      if (target instanceof AudioParam) {
-        envelopeTrackerNode.connect(target, outputIndex)
-        return
-      }
-      envelopeTrackerNode.connect(target, outputIndex, targetIndex)
-    },
-    disconnect: (outputId, target, targetIndex) => {
-      const outputIndex = outputId === 'modulation' ? 0 : 1
-      if (target instanceof AudioParam) {
-        envelopeTrackerNode.disconnect(target, outputIndex)
-        return
-      }
-      envelopeTrackerNode.disconnect(target, outputIndex, targetIndex)
-    },
-  },
+  getSource: outputId => ({ node: envelopeTrackerNode, outputIndex: outputId === 'modulation' ? 0 : 1 }),
   getTarget: {
     input: { type: 'audioNode', node: envelopeTrackerNode, inputIndex: 0 },
     sensitivity: { type: 'param', param: envelopeTrackerNode.sensitivity },
@@ -83,7 +66,6 @@ onUnmounted(() => {
             :min="0.25"
             :max="5.0"
             :step="0.01"
-            unit=""
             @on-change="value => setParamValue(envelopeTrackerNode.sensitivity, value)"
           />
         </WithHandle>
@@ -97,7 +79,6 @@ onUnmounted(() => {
             label="threshold"
             :min="-60.0"
             :max="0.0"
-            :step="1"
             unit="dB"
             @on-change="value => setParamValue(envelopeTrackerNode.threshold, value)"
           />

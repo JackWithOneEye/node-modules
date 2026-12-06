@@ -9,19 +9,13 @@ watch(config, (c) => {
     shown.value = c
   }
 })
-
-function onOpenChange(value: boolean) {
-  if (!value) {
-    handleCancel()
-  }
-}
 </script>
 
 <template>
   <UModal
     :open="open"
     :title="shown?.title"
-    @update:open="onOpenChange"
+    @update:open="(v: boolean) => !v && handleCancel()"
   >
     <template #body>
       <div class="flex items-start gap-3">
